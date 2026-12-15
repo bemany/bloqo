@@ -1,6 +1,6 @@
 /* Bloqo Assistent: drei Schritte, eine Frage pro Schritt, große Vorschau als Block-Mockup.
    Speichert wie der Editor nur im Browser (gleicher Schlüssel), Teilen per Link. */
-import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES } from './engine.js';
+import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES, STANDARD_SHEETS, scaleBlock } from './engine.js';
 import { PAPERS, quote, eur } from './pricing.js';
 import { printPdf, homePdf } from './exporter.js';
 import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme } from './brandkit.js';
@@ -39,20 +39,25 @@ function mockup(d, idx = contentIndex(d), bg = '#ebe8e1') {
   let back = '';
   const n = d.bind === 'glue' ? 3 : 2;
   for (let i = n; i >= 1; i--) back += `<rect x="${i * 1.1}" y="${i * 1.1}" width="${W}" height="${H}" fill="${d.bind === 'glue' && i === n ? '#8a7d6b' : '#fbfaf7'}" stroke="#d8d4cb" stroke-width="0.25"/>`;
-  let bind = '';
+  let bind = '', defs = '';
   const along = (pos, u0, du, w) => m.edge === 'top' ? `x="${pos - w / 2}" y="${u0}" width="${w}" height="${du}"` : `x="${u0}" y="${pos - w / 2}" width="${du}" height="${w}"`;
   if (d.bind === 'glue') {
     bind = m.edge === 'top'
       ? `<rect x="-0.6" y="-2.4" width="${W + n * 1.1 + 1.2}" height="5" rx="0.8" fill="#262b33"/><rect x="-0.6" y="-2.4" width="${W + n * 1.1 + 1.2}" height="1" rx="0.5" fill="#454c57"/>`
       : `<rect x="-2.4" y="-0.6" width="5" height="${H + n * 1.1 + 1.2}" rx="0.8" fill="#262b33"/>`;
   }
-  if (d.bind === 'wire') bind = m.list.map(p => `<rect ${along(p, -5.2, 10.5, 2.2)} rx="1.1" fill="#50565f"/><rect ${along(p, -5.2, 10.5, 0.6)} rx="0.3" fill="#9aa1ab"/>`).join('');
-  if (d.bind === 'atoma') bind = m.list.map(p => `<rect ${along(p, -7.5, 14, 5.4)} rx="2.7" fill="#2b3a4f"/><rect ${along(p, -6.5, 12, 1.2)} rx="0.6" fill="#5a7194"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-padL} ${-padT} ${W + padL + padR} ${H + padT + padB}">${back}${page}${bind}</svg>`;
+  // Silberne Ringe und Spirale mit Glanzkante
+  if (d.bind === 'wire') bind = m.list.map(p => `<rect ${along(p, -5.2, 10.5, 2.2)} rx="1.1" fill="url(#silver)" stroke="#8d939b" stroke-width="0.15"/>`).join('');
+  if (d.bind === 'atoma') bind = m.list.map(p => `<rect ${along(p, -7.5, 14, 5.4)} rx="2.7" fill="url(#silver)" stroke="#8d939b" stroke-width="0.2"/><rect ${along(p, -6.3, 11.6, 1)} rx="0.5" fill="#ffffff" opacity=".75"/>`).join('');
+  defs = m.edge === 'top'
+    ? '<defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>'
+    : '<defs><linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-padL} ${-padT} ${W + padL + padR} ${H + padT + padB}">${defs}${back}${page}${bind}</svg>`;
 }
 function caption(d = state) {
   const f = d.format === 'custom' ? 'Eigenes Maß' : d.format === 'Q100' ? 'Quadrat' : d.format === 'DL' ? 'DIN lang' : d.format;
-  return `${f} · ${BIND_SHORT[d.bind]} · ${blockSheets(d)} Blatt${d.back.on ? ', beidseitig' : ''}`;
+  const n = blockSheets(d);
+  return `${f} · ${BIND_SHORT[d.bind]} · ${n} Blatt${d.back.on ? ` (${n * 2} Seiten)` : ''}`;
 }
 function renderShow() {
   $('mock').innerHTML = mockup(state);
@@ -158,15 +163,17 @@ function stepBlock(c) {
     R.appendChild(b);
   });
   const r = RECIPES.find(x => x.id === state.recipe);
-  const single = state.pages.length === 1;
+  const std = STANDARD_SHEETS[state.format] || 72;
+  const sizes = [[Math.round(std * 2 / 3 / 4) * 4, 'Dünn'], [std, 'Standard'], [Math.round(std * 4 / 3 / 4) * 4, 'Dick']];
+  const total = blockSheets();
   const card = html(`<div class="card"><h3>${esc(r ? r.name : 'Euer Block')}</h3><p class="desc">${esc(r ? r.desc : '')}</p>
     <div class="row"><span>Format</span><div class="segs" id="fmt">${['A4', 'A5', 'A6'].map(f => `<button type="button" data-v="${f}" class="${state.format === f ? 'on' : ''}">${f}</button>`).join('')}</div></div>
-    ${single ? `<div class="row"><span>Blatt</span><div class="segs" id="cnt">${[25, 50, 100].map(n => `<button type="button" data-v="${n}" class="${state.pages[0].count === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>`
-      : `<div class="row top"><span>Inhalt</span><ul class="plist">${state.pages.map(p => `<li><b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}</li>`).join('')}</ul></div>`}
-    <p class="hint">Seiten einzeln zusammenstellen, andere Bindungen (Spirale, Abreißblock) oder Lineaturen: im <a href="/editor/">Experten-Editor</a>.</p></div>`);
+    <div class="row"><span>Umfang</span><div class="segs" id="cnt">${sizes.map(([n, l]) => `<button type="button" data-v="${n}" class="${total === n ? 'on' : ''}">${l}<small>${n} Blatt</small></button>`).join('')}</div></div>
+    <div class="row top"><span>Inhalt</span><ul class="plist">${state.pages.map(p => `<li><b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}</li>`).join('')}</ul></div>
+    <p class="hint">${state.format === 'A6' ? 'A6 hat wie bei Atoma standardmäßig 60 Blatt (120 Seiten).' : 'Standard wie bei Atoma-Notizbüchern: 72 Blatt, also 144 Seiten.'} Seiten einzeln zusammenstellen, andere Bindungen oder Lineaturen: im <a href="/editor/">Experten-Editor</a>.</p></div>`);
   c.append(card);
-  $('fmt').querySelectorAll('button').forEach(b => b.onclick = () => { state.format = b.dataset.v; render(); });
-  const cnt = $('cnt'); if (cnt) cnt.querySelectorAll('button').forEach(b => b.onclick = () => { state.pages[0].count = +b.dataset.v; render(); });
+  $('fmt').querySelectorAll('button').forEach(b => b.onclick = () => { state.format = b.dataset.v; scaleBlock(state, STANDARD_SHEETS[state.format] || 72); render(); });
+  $('cnt').querySelectorAll('button').forEach(b => b.onclick = () => { scaleBlock(state, +b.dataset.v); render(); });
   c.append(cta('Weiter: Fertig', () => go(2), () => go(0)));
 }
 

@@ -647,16 +647,45 @@ const PAT = {
 export const patternFor = type => clone(PAT[type] || { type });
 const pg = (count, type, header = true) => ({ name: '', count, header: type === 'cover' ? false : header, pattern: patternFor(type) });
 const RING = { bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true } };
+/* Standardumfang wie bei Atoma-Notizbüchern: A4 und A5 mit 144 Seiten (72 Blatt), A6 mit 120 Seiten (60 Blatt) */
+export const STANDARD_SHEETS = { A4: 72, A5: 72, A6: 60, A7: 50, DL: 60, Q100: 50, custom: 72 };
 export const RECIPES = [
-  { id: 'notizblock', name: 'Notizblock', desc: 'A5 Ringbuch-Einlage, 50 Blatt liniert, Logo oben', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'lined')] },
-  { id: 'meeting', name: 'Meeting-Block', desc: 'A5 mit Thema, Teilnehmern und nächsten Schritten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'meeting')] },
-  { id: 'todo', name: 'To-do-Block', desc: 'A6 mit Kästchen, handlich für den Schreibtisch', set: { format: 'A6', ...RING, header: { dateLabel: '', rule: true } }, pages: [pg(50, 'todo')] },
-  { id: 'ideen', name: 'Ideenbuch', desc: 'A5, Deckblatt und 80 Blatt Punktraster', set: { format: 'A5', ...RING, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(80, 'dots')] },
-  { id: 'bujo', name: 'Bullet Journal', desc: 'A5: Future Log, 12 Monate, Habit-Tracker, 60 Tagesseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(60, 'bujo-daily')] },
-  { id: 'woche', name: 'Wochenplaner', desc: 'A5, Deckblatt und 52 Wochenseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(52, 'bujo-week')] },
-  { id: 'lernen', name: 'Lernblock', desc: 'A4, Cornell-Methode mit Stichwortspalte', set: { format: 'A4', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'cornell')] },
-  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Seiten frei wählen', set: { format: 'A5', ...RING }, pages: [pg(50, 'lined')] }
+  { id: 'notizblock', name: 'Notizbuch', desc: 'Liniert und kariert, das Allround-Buch fürs Büro', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'lined'), pg(24, 'grid')] },
+  { id: 'meeting', name: 'Meeting-Buch', desc: 'Besprechungsseiten mit Thema, Teilnehmern und nächsten Schritten, dazu freie Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'meeting'), pg(24, 'lined')] },
+  { id: 'projekt', name: 'Projektbuch', desc: 'Meilensteine, To-do-Listen und Punktraster für Skizzen', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(23, 'todo'), pg(46, 'dots')] },
+  { id: 'todo', name: 'To-do-Block', desc: 'A6 für den Schreibtisch: Aufgaben mit Kästchen und Platz für Notizen', set: { format: 'A6', ...RING, header: { dateLabel: '', rule: true } }, pages: [pg(40, 'todo'), pg(20, 'lined')] },
+  { id: 'ideen', name: 'Ideenbuch', desc: 'Punktraster für Skizzen und Mindmaps, mit Deckblatt', set: { format: 'A5', ...RING, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(71, 'dots')] },
+  { id: 'bujo', name: 'Bullet Journal', desc: 'Future Log, 12 Monate, Habit-Tracker und Tagesseiten mit Legende', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(45, 'bujo-daily')] },
+  { id: 'woche', name: 'Jahresplaner', desc: '12 Monatsübersichten, 52 Wochen und Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(12, 'bujo-month'), pg(52, 'bujo-week'), pg(7, 'lined')] },
+  { id: 'lernen', name: 'Lernbuch', desc: 'A4 mit Cornell-Methode und Karopapier für Rechnungen', set: { format: 'A4', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'cornell'), pg(24, 'grid')] },
+  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Seiten frei wählen', set: { format: 'A5', ...RING }, pages: [pg(72, 'lined')] }
 ];
+/* Umfang anpassen: Inhaltsseiten anteilig auf eine Gesamtzahl bringen, Deckblatt bleibt, feste Zählungen (12 Monate, 52 Wochen) bleiben, wenn möglich */
+const FIXED = { 'bujo-month': 12, 'bujo-week': 52, 'bujo-future': 2, 'bujo-habits': 12 };
+export function scaleBlock(d, total) {
+  const pages = d.pages;
+  const covers = pages.filter(p => p.pattern.type === 'cover').reduce((a, p) => a + p.count, 0);
+  const fixed = pages.filter(p => FIXED[p.pattern.type]);
+  const flex = pages.filter(p => p.pattern.type !== 'cover' && !FIXED[p.pattern.type]);
+  let fixedSum = fixed.reduce((a, p) => a + p.count, 0);
+  let room = total - covers - fixedSum;
+  if (flex.length && room < flex.length * 2) {              // feste Zählungen haben Vorrang, notfalls wird der Block dicker
+    flex.forEach(p => { p.count = 2; });
+    return d;
+  }
+  if (!flex.length) {                                        // nur feste Seiten: anteilig
+    const all = pages.filter(p => p.pattern.type !== 'cover');
+    const cur = all.reduce((a, p) => a + p.count, 0) || 1;
+    all.forEach(p => { p.count = Math.max(1, Math.round(p.count * (total - covers) / cur)); });
+  } else {
+    const cur = flex.reduce((a, p) => a + p.count, 0) || 1;
+    flex.forEach(p => { p.count = Math.max(1, Math.round(p.count * room / cur)); });
+  }
+  const sum = pages.reduce((a, p) => a + p.count, 0), diff = total - sum;
+  const big = pages.filter(p => p.pattern.type !== 'cover').sort((a, b) => b.count - a.count)[0];
+  if (big) big.count = Math.max(1, big.count + diff);
+  return d;
+}
 /* Rezept auf ein Design anwenden: Marke bleibt, Format, Bindung und Seiten kommen aus dem Rezept */
 export function applyRecipe(st, id) {
   const r = RECIPES.find(x => x.id === id);
@@ -664,7 +693,7 @@ export function applyRecipe(st, id) {
   const logo = st.logo;
   const out = sanitize(Object.assign(merge(st, r.set), { pages: clone(r.pages), recipe: id })).design;
   out.logo = logo; out.recipe = id;
-  return out;
+  return scaleBlock(out, STANDARD_SHEETS[out.format] || 72);
 }
 
 /* Positionen der Bindung entlang der Kante (für Mockups): {edge, list:[mm], kind} */
