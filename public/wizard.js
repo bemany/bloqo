@@ -311,11 +311,38 @@ function openZoom({ title, sub, pages, actions }, fromEl) {
   const maxH = Math.min(window.innerHeight * (n === 1 ? 0.72 : 0.58), (Math.min(window.innerWidth, 1400) - 80 - (n - 1) * 18) / n / ar);
   ov.querySelectorAll('.sp').forEach(el => { el.style.height = maxH + 'px'; el.style.width = (maxH * ar) + 'px'; });
   const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); document.removeEventListener('keydown', esck); };
-  const esck = e => { if (e.key === 'Escape') close(); };
+  // Einzelne Seite groß: fährt animiert in die Mitte, die anderen treten zurück
+  let focus = -1;
+  const figs = [...ov.querySelectorAll('.spread-page')];
+  const nav = document.createElement('div'); nav.className = 'sp-nav'; nav.hidden = true;
+  nav.innerHTML = '<button type="button" class="sp-prev" aria-label="Vorige Seite">‹</button><button type="button" class="sp-next" aria-label="Nächste Seite">›</button>';
+  ov.appendChild(nav);
+  const focusOn = k => {
+    if (n < 2) return;
+    figs.forEach(f => { f.getAnimations().forEach(a => a.cancel()); f.classList.remove('focus'); });
+    focus = k;
+    ov.classList.toggle('focusing', k >= 0);
+    nav.hidden = k < 0;
+    if (k < 0) return;
+    const f = figs[k], r = f.querySelector('.sp').getBoundingClientRect();
+    const targetH = window.innerHeight * 0.8, sc = Math.min(targetH / r.height, (window.innerWidth * 0.8) / r.width);
+    const dx = window.innerWidth / 2 - (r.left + r.width / 2), dy = window.innerHeight / 2 - (r.top + r.height / 2);
+    f.classList.add('focus');
+    f.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    nav.querySelector('.sp-prev').disabled = k === 0; nav.querySelector('.sp-next').disabled = k === n - 1;
+  };
+  figs.forEach((f, k) => { f.onclick = e => { e.stopPropagation(); focusOn(focus === k ? -1 : k); }; });
+  nav.querySelector('.sp-prev').onclick = e => { e.stopPropagation(); if (focus > 0) focusOn(focus - 1); };
+  nav.querySelector('.sp-next').onclick = e => { e.stopPropagation(); if (focus < n - 1) focusOn(focus + 1); };
+  const esck = e => {
+    if (e.key === 'Escape') { if (focus >= 0) focusOn(-1); else close(); }
+    if (focus >= 0 && e.key === 'ArrowRight' && focus < n - 1) focusOn(focus + 1);
+    if (focus >= 0 && e.key === 'ArrowLeft' && focus > 0) focusOn(focus - 1);
+  };
   document.addEventListener('keydown', esck);
   const ctaBox = ov.querySelector('.spread-cta');
   actions.forEach(a => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = a.primary ? 'primary big' : 'ghost'; bt.textContent = a.label; bt.onclick = () => { close(); if (a.run) a.run(); }; ctaBox.appendChild(bt); });
-  ov.onclick = e => { if (e.target === ov) close(); };
+  ov.onclick = e => { if (focus >= 0) { focusOn(-1); return; } if (e.target === ov) close(); };
   if (!fromEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const src = (fromEl.querySelector('.mini') || fromEl).getBoundingClientRect();
   ov.querySelectorAll('.spread-page').forEach((pg, k) => {

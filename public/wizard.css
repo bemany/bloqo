@@ -329,3 +329,14 @@ a{color:var(--ink2)}
 .expert.reset{background:none; border:0; padding:0; cursor:pointer; font:inherit; font-size:13px; color:var(--mute)}
 .expert.reset:hover{color:#b3261e}
 @media (max-width:980px){ .baracts .expert:not(.reset){display:none} .expert.reset{display:inline} }
+/* Handy: immer einspaltig (muss nach den Regeln für mittlere Breiten stehen) */
+@media (max-width:980px){ .wiz{grid-template-columns:1fr; gap:10px} .mock > svg{max-height:42vh} }
+
+.spread-page{cursor:zoom-in; transition:opacity .3s}
+.spread.focusing .spread-page:not(.focus){opacity:0}
+.spread.focusing .spread-head,.spread.focusing .spread-cta{opacity:0; pointer-events:none; transition:opacity .2s}
+.spread-page.focus{position:relative; z-index:5; cursor:zoom-out}
+.spread-page.focus figcaption{opacity:0}
+.sp-nav{position:fixed; inset:auto 0 50% 0; display:flex; justify-content:space-between; padding:0 24px; pointer-events:none; z-index:6}
+.sp-nav button{pointer-events:auto; width:52px; height:52px; border-radius:50%; border:0; background:rgba(255,255,255,.92); font-size:28px; color:var(--ink); box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.sp-nav button:disabled{opacity:.3}
