@@ -4,10 +4,10 @@
 export const VAT = 0.19;
 
 export const PAPERS = {
-  office80:  { name: 'Standard 80 g/m²', desc: 'Glattes Kopierpapier, weiß', gsm: 80, eurPerA4: 0.012, perPunch: 6 },
-  premium100:{ name: 'Premium 100 g/m²', desc: 'Satiniert, hochweiß, Füller-tauglich', gsm: 100, eurPerA4: 0.035, perPunch: 5 },
-  recycling100:{ name: 'Recycling 100 g/m²', desc: 'Blauer Engel, leicht naturweiß', gsm: 100, eurPerA4: 0.03, perPunch: 5 },
-  natur120:  { name: 'Naturpapier 120 g/m²', desc: 'Ungestrichen, cremeweiß, griffig', gsm: 120, eurPerA4: 0.09, perPunch: 4 },
+  office80:  { name: 'Standard 80 g/m²', desc: 'Glattes Kopierpapier, weiß', tone: '#ffffff', texture: '', gsm: 80, eurPerA4: 0.012, perPunch: 6 },
+  premium100:{ name: 'Premium 100 g/m²', desc: 'Satiniert, hochweiß, Füller-tauglich', tone: '#fcfdff', texture: 'satin', gsm: 100, eurPerA4: 0.035, perPunch: 5 },
+  recycling100:{ name: 'Recycling 100 g/m²', desc: 'Blauer Engel, leicht naturweiß', tone: '#f1eee5', texture: 'speck', gsm: 100, eurPerA4: 0.03, perPunch: 5 },
+  natur120:  { name: 'Naturpapier 120 g/m²', desc: 'Ungestrichen, cremeweiß, griffig', tone: '#f7f0df', texture: 'fiber', gsm: 120, eurPerA4: 0.09, perPunch: 4 },
   karton250: { name: 'Karton 250 g/m²', desc: 'Für Deckblatt und Register', gsm: 250, eurPerA4: 0.16, perPunch: 1 }
 };
 

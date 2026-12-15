@@ -13,9 +13,11 @@ export const DEFAULTS = {
   header: {
     on: true, height: 18, title: 'Firmenname', subtitle: '', font: 'sans', bold: true,
     titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22, logoH: 12,
-    dateLabel: 'Datum', rule: true
+    dateLabel: 'Datum', rule: true, useLogo: true, textWithLogo: false
   },
   logo: null, // {src, w, h}
+  brandFont: null, // {family, category} freie Google-Schrift
+  decor: null, // {src, w, h, opacity, pos} dezente Hintergrundgrafik
   footer: { text: 'www.beispiel.de', size: 7, align: 'center', color: '#8a94a0' },
   accent: '#1f3a5f',
   band: { pos: 'none', width: 4 },
@@ -58,7 +60,7 @@ export const ENUMS = {
   orientation: ['portrait', 'landscape'],
   binding: ['left', 'top'],
   'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
-  'header.font': ['sans', 'serif', 'mono'],
+  'header.font': ['sans', 'serif', 'mono', 'brand'],
   'header.align': ['left', 'center', 'right'],
   'header.logoPos': ['left', 'center', 'right'],
   'footer.align': ['left', 'center', 'right'],
@@ -74,7 +76,7 @@ const NUMS = {
 };
 const STRS = { name: 80, 'header.title': 120, 'header.subtitle': 160, 'header.dateLabel': 30, 'footer.text': 160 };
 const COLORS = ['pattern.color', 'pattern.marginColor', 'header.color', 'footer.color', 'accent', 'bg'];
-const BOOLS = ['pattern.marginLine', 'header.on', 'header.bold', 'header.rule', 'watermark.on', 'back.on', 'back.footer', 'print.marks', 'holes.autoCount'];
+const BOOLS = ['header.textWithLogo', 'header.useLogo', 'pattern.marginLine', 'header.on', 'header.bold', 'header.rule', 'watermark.on', 'back.on', 'back.footer', 'print.marks', 'holes.autoCount'];
 
 export function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -128,6 +130,14 @@ export function sanitize(input, base) {
   const srcPages = Array.isArray(input && input.pages) ? input.pages.slice(0, 12) : [];
   out.pages = srcPages.map(pg => sanitizePage(pg, out.pattern, warnings)).filter(Boolean);
   if (!out.pages.length) out.pages = [{ name: '', count: 50, header: true, pattern: clone(out.pattern) }];
+  out.brandFont = d.brandFont && /^[A-Za-z0-9 ]{2,50}$/.test(d.brandFont.family || '') ? { family: d.brandFont.family, category: ['sans', 'serif', 'mono'].includes(d.brandFont.category) ? d.brandFont.category : 'sans' } : null;
+  if (out.header.font === 'brand' && !out.brandFont) out.header.font = 'sans';
+  const dc = d.decor;
+  out.decor = dc && typeof dc.src === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(dc.src) && +dc.w > 0 && +dc.h > 0
+    ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: dc.pos === 'bottom' ? 'bottom' : 'top' } : null;
+  const rf = d.ref;
+  out.ref = rf && typeof rf.site === 'string' && /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(rf.site.replace(/^https?:\/\//, '')) && rf.site.length < 200
+    ? { site: rf.site.replace(/^https?:\/\//, '').slice(0, 200), logo: typeof rf.logo === 'string' ? rf.logo.slice(0, 600) : '', decor: Number.isInteger(rf.decor) ? Math.max(-1, Math.min(5, rf.decor)) : -1, decorPos: rf.decorPos === 'bottom' ? 'bottom' : 'top' } : null;
   out.recipe = typeof d.recipe === 'string' && /^[a-z-]{1,20}$/.test(d.recipe) ? d.recipe : '';
   out.logo = null;
   const lg = d.logo;
@@ -218,6 +228,7 @@ function fitText(measure, s, sizePt, font, maxW) {
 /* ---------- Szene ---------- */
 export function buildScene(st, s, bleed, measure) {
   measure = measure || afmWidth;
+  if (st.logo && st.header && st.header.useLogo === false) st = Object.assign({}, st, { logo: null });
   const { W, H } = pageSize(st);
   const out = [];
   const edge = bindEdge(st, s);
@@ -227,6 +238,12 @@ export function buildScene(st, s, bleed, measure) {
 
   if (st.bg && st.bg.toLowerCase() !== '#ffffff') out.push({ t: 'rect', x: -bleed, y: -bleed, w: W + 2 * bleed, h: H + 2 * bleed, fill: st.bg });
 
+  // dezente Hintergrundgrafik über die ganze Breite, nur auf der Vorderseite
+  if (st.decor && s === 'front') {
+    const dw = W + 2 * bleed, dh = Math.min(dw * st.decor.h / st.decor.w, H * 0.4);
+    const dwf = dh * st.decor.w / st.decor.h;
+    out.push({ t: 'image', key: 'decor', src: st.decor.src, x: -bleed + (dw - dwf) / 2, y: st.decor.pos === 'bottom' ? H + bleed - dh : -bleed, w: dwf, h: dh, alpha: st.decor.opacity });
+  }
   const bw = +st.band.width;
   let bandPos = null;
   if (st.band.pos !== 'none' && bw > 0) {
@@ -262,7 +279,7 @@ export function buildScene(st, s, bleed, measure) {
     const tf = h.font + (h.bold ? '-b' : '');
     let by = midY + 14;
     for (const [txt, size, font] of [[h.title, +h.titleSize * 1.6, tf], [h.subtitle, +h.subSize * 1.5, h.font]]) {
-      if (!txt) continue;
+      if (!txt || (st.logo && st.logo.src && !h.textWithLogo)) continue;
       const t2 = fitText(measure, txt, size, font, cw);
       out.push({ t: 'text', s: t2, x: x0 + (cw - measure(t2, size, font)) / 2, y: by, size, font, c: h.color });
       by += size * MM * 1.6;
@@ -287,8 +304,10 @@ export function buildScene(st, s, bleed, measure) {
     }
     const textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn && !dateBelow ? dateW + 4 : 0));
     const lines = [];
-    if (h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
-    if (h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
+    // Logo oder Text: mit Logo kein Text, außer ausdrücklich gewünscht (Experten-Editor)
+    const showText = !hasLogo || h.textWithLogo;
+    if (showText && h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
+    if (showText && h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
     const textH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
     const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn && !lines.length ? 6 : 0)) + 4
                       : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4 + (dateBelow ? 7 : 0);
@@ -506,6 +525,7 @@ export function buildScene(st, s, bleed, measure) {
     const mx = edge === 'right' ? x1 - +p.marginPos : x0 + +p.marginPos;
     out.push({ t: 'line', x1: mx, y1: top, x2: mx, y2: bottom, c: p.marginColor, w: 0.3 });
   }
+  if (h.font === 'brand') out.forEach(it => { if (it.t === 'text') it.font = it.font.endsWith('-b') ? 'brand-b' : 'brand'; });
   return { W, H, items: out, edge, box: { x0, x1, y0, y1 } };
 }
 
@@ -556,6 +576,7 @@ export function holePaths(st, sc) {
 
 /* ---------- SVG ---------- */
 export const FAMILY = {
+  brand: 'Helvetica, Arial, "Liberation Sans", sans-serif',
   sans: 'Helvetica, Arial, "Liberation Sans", sans-serif',
   serif: '"Times New Roman", Times, "Liberation Serif", serif',
   mono: '"Courier New", Courier, "Liberation Mono", monospace'
@@ -570,6 +591,7 @@ function itemsToSvg(items) {
       case 'line': return `<line x1="${r3(it.x1)}" y1="${r3(it.y1)}" x2="${r3(it.x2)}" y2="${r3(it.y2)}" stroke="${it.c}" stroke-width="${it.w}"/>`;
       case 'circle': return `<circle cx="${r3(it.cx)}" cy="${r3(it.cy)}" r="${r3(it.r)}" fill="${it.fill || 'none'}"${it.stroke ? ` stroke="${it.stroke}" stroke-width="${it.sw || 0.2}"` : ''}/>`;
       case 'text': {
+        if (it.d) return `<path d="${it.d}" fill="${it.c}"/>`;
         const fam = it.font.replace('-b', ''), bold = it.font.endsWith('-b');
         return `<text x="${r3(it.x)}" y="${r3(it.y)}" font-size="${r3(it.size * MM)}" font-family="${esc(FAMILY[fam])}"${bold ? ' font-weight="bold"' : ''} fill="${it.c}" xml:space="preserve">${esc(it.s)}</text>`;
       }
@@ -580,21 +602,45 @@ function itemsToSvg(items) {
 }
 
 let clipSeq = 0;
+/* Papierstruktur für die Vorschau: Körnung mit Licht (feDiffuseLighting), Fasern, Einschlüsse. Einheiten in mm. */
+function paperTexture(kind, id, x, y, w, h) {
+  const grain = (fid, freq, oct, scale, seed) => `<filter id="${fid}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${oct}" seed="${seed}" stitchTiles="stitch"/><feDiffuseLighting lighting-color="#ffffff" surfaceScale="${scale}"><feDistantLight azimuth="135" elevation="58"/></feDiffuseLighting><feColorMatrix type="saturate" values="0"/></filter>`;
+  const rect = (fid, op) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" filter="url(#${fid})" opacity="${op}"/>`;
+  if (kind === 'satin') {
+    return `<defs>${grain(id + 'g', 5, 2, 0.3, 3)}<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".45" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${rect(id + 'g', 0.05)}<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}s)"/>`;
+  }
+  if (kind === 'speck') {
+    return `<defs>${grain(id + 'g', 4.2, 3, 0.55, 11)}<filter id="${id}p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="5" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.38  0 0 0 0 0.33  0 0 0 -34 10.6"/></filter></defs>${rect(id + 'g', 0.1)}${rect(id + 'p', 0.7)}`;
+  }
+  if (kind === 'fiber') {
+    return `<defs>${grain(id + 'g', 3.2, 3, 0.8, 21)}<filter id="${id}f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.04 1.6" numOctaves="2" seed="9" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.70  0 0 0 0 0.62  0 0 0 0 0.48  0 0 0 5 -2.9"/></filter></defs>${rect(id + 'g', 0.12)}${rect(id + 'f', 0.32)}`;
+  }
+  return '';
+}
 /* opts: {bleed:bool, guides:bool, holes:bool, measure:fn} */
 export function renderSvg(st, s, opts = {}) {
   const bleed = opts.bleed ? +st.print.bleed : 0;
   const sc = buildScene(st, s, bleed, opts.measure);
+  if (opts.textPath) sc.items.forEach(it => { if (it.t === 'text' && it.font.startsWith('brand')) it.d = opts.textPath(it); });
   const { W, H } = sc;
   const TW = W + 2 * bleed, TH = H + 2 * bleed;
   // eindeutige ID: mehrere Vorschauen auf einer Seite dürfen sich den Zuschnitt nicht teilen
   const cid = 'clip' + (++clipSeq);
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-bleed} ${-bleed} ${TW} ${TH}" width="${TW}mm" height="${TH}mm">`;
   svg += `<defs><clipPath id="${cid}"><rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}"/></clipPath></defs>`;
-  svg += `<rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}" fill="#fff"/>`;
+  // cutHoles: Löcher als echte Aussparung (Maske), dahinter scheint der Hintergrund durch
+  const cut = opts.cutHoles && opts.guides && opts.holes && st.bind !== 'glue' && st.bind !== 'none';
+  const mid = 'cut' + clipSeq;
+  if (cut) svg += `<defs><mask id="${mid}" maskUnits="userSpaceOnUse" x="${-bleed - 20}" y="${-bleed - 20}" width="${TW + 40}" height="${TH + 40}"><rect x="${-bleed - 20}" y="${-bleed - 20}" width="${TW + 40}" height="${TH + 40}" fill="#fff"/>${holePaths(st, sc).map(d => `<path d="${d}" fill="#000"/>`).join('')}</mask></defs><g mask="url(#${mid})">`;
+  // Papier nur für die Vorschau: Farbton und feine Struktur (nicht im PDF)
+  const pp = opts.paper || {};
+  svg += `<rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}" fill="${pp.tone || '#fff'}"/>`;
+  if (pp.texture) svg += paperTexture(pp.texture, 'tx' + clipSeq, -bleed, -bleed, TW, TH);
   svg += `<g clip-path="url(#${cid})">${itemsToSvg(sc.items)}</g>`;
+  if (cut) svg += '</g>';
   if (opts.guides) {
     if (bleed) svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#e5484d" stroke-width="0.25" stroke-dasharray="1.5 1"/>`;
-    if (opts.holes) {
+    if (opts.holes && !cut) {
       const z = +st.holeZone;
       const zr = { left: [0, 0, z, H], right: [W - z, 0, z, H], top: [0, 0, W, z] }[sc.edge];
       if (opts.zoneTint !== false) svg += `<rect x="${zr[0]}" y="${zr[1]}" width="${zr[2]}" height="${zr[3]}" fill="#2f80ed" fill-opacity="0.06"/>`;
@@ -622,7 +668,7 @@ function unb64url(s) {
 async function pipe(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
 
 export async function encodeShare(design) {
-  const d = clone(design); d.logo = null;
+  const d = clone(design); d.logo = null; d.decor = null;   // Bilder nicht in den Link, sie kommen über ref neu
   const raw = new TextEncoder().encode(JSON.stringify(d));
   return b64url(await pipe(raw, new CompressionStream('deflate-raw')));
 }

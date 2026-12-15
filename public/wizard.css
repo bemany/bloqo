@@ -307,7 +307,7 @@ a{color:var(--ink2)}
 .spread-head p{margin:4px 0 0; color:#d7deea; font-size:14px}
 .spread-row{display:flex; gap:18px; align-items:flex-start; justify-content:center}
 .spread-page{margin:0; display:flex; flex-direction:column; align-items:center; gap:8px; will-change:transform}
-.spread-page .sp{background:#fff; border-radius:3px; box-shadow:0 18px 40px rgba(0,0,0,.35); overflow:hidden}
+.spread-page .sp{border-radius:3px; filter:drop-shadow(0 18px 30px rgba(0,0,0,.35))}
 .spread-page .sp svg{display:block; width:100%; height:100%}
 .spread-page figcaption{color:#fff; font-size:13px}
 .spread-page figcaption b{color:#ffd2c7}
@@ -333,10 +333,27 @@ a{color:var(--ink2)}
 @media (max-width:980px){ .wiz{grid-template-columns:1fr; gap:10px} .mock > svg{max-height:42vh} }
 
 .spread-page{cursor:zoom-in; transition:opacity .3s}
-.spread.focusing .spread-page:not(.focus){opacity:0}
-.spread.focusing .spread-head,.spread.focusing .spread-cta{opacity:0; pointer-events:none; transition:opacity .2s}
+
+.spread.focusing .spread-cta{opacity:0; pointer-events:none; transition:opacity .2s}
+.spread.focusing .spread-head{position:fixed; top:22px; left:0; right:0; z-index:7}
 .spread-page.focus{position:relative; z-index:5; cursor:zoom-out}
 .spread-page.focus figcaption{opacity:0}
 .sp-nav{position:fixed; inset:auto 0 50% 0; display:flex; justify-content:space-between; padding:0 24px; pointer-events:none; z-index:6}
 .sp-nav button{pointer-events:auto; width:52px; height:52px; border-radius:50%; border:0; background:rgba(255,255,255,.92); font-size:28px; color:var(--ink); box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .sp-nav button:disabled{opacity:.3}
+.thumbs button{background:transparent; box-shadow:none} .thumbs button svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
+.fan .leaf{background:transparent; box-shadow:none; filter:drop-shadow(0 4px 10px rgba(22,35,58,.2))}
+.recipes.gallery.types .recipe .mini > svg{background:transparent; box-shadow:none; filter:drop-shadow(0 3px 8px rgba(22,35,58,.15))}
+
+.decor{grid-column:2/-1; display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.dec{height:40px; min-width:64px; border:2px solid var(--line); background:#fff; border-radius:10px; padding:4px 8px; font-size:12px; font-weight:600; color:var(--ink2)}
+.dec img{height:100%; max-width:120px; object-fit:contain; display:block}
+.dec.on{border-color:var(--ink)}
+.segs.mini{grid-column:auto; flex:none}
+.segs.mini button{padding:6px 10px}
+
+.spread-page{transition:transform .45s cubic-bezier(.2,.8,.2,1), opacity .35s}
+.spread.focusing .spread-page figcaption{opacity:0}
+.spread-page.side{cursor:pointer; z-index:4}
+.spread-page.side:hover{opacity:1 !important}
+.sp-nav[hidden]{display:none}

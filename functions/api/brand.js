@@ -10,7 +10,9 @@ export async function onRequest({ request }) {
   try {
     const brand = await extractBrand(url);
     const logos = await resolveLogos(brand);
-    const { inlineSvgs, logos: _c, ...rest } = brand;
+    const { inlineSvgs, logos: _c, graphics, ...rest } = brand;
+    // Grafiken: Inline-SVGs von Skripten befreien
+    rest.graphics = (graphics || []).map(g => g.inline ? { inline: g.inline.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, ''), w: g.w, h: g.h } : g);
     return json({ ...rest, logos }, 200, { 'Cache-Control': 'public, max-age=600' });
   } catch (e) {
     const status = e instanceof BrandError ? e.status : 500;

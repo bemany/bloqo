@@ -514,6 +514,7 @@ const SEC = {};
       { k: 'header.on', l: 'Kopfzeile auf der Vorderseite', type: 'check', full: true },
       { type: 'logo', show: s => s.header.on || s.watermark.on },
       { k: 'header.title', l: 'Titel', type: 'text', full: true, show: s => s.header.on },
+      { k: 'header.textWithLogo', l: 'Text neben dem Logo', type: 'check', full: true, show: s => s.header.on && s.logo },
       { k: 'header.subtitle', l: 'Untertitel', type: 'text', full: true, show: s => s.header.on },
       { k: 'header.font', l: 'Schrift', type: 'select', opts: [['sans', 'Helvetica'], ['serif', 'Times'], ['mono', 'Courier']], show: s => s.header.on },
       { k: 'header.bold', l: 'Titel fett', type: 'check', show: s => s.header.on },
@@ -644,7 +645,7 @@ function renderMarke(panel) {
     { k: 'header.color', l: 'Textfarbe', type: 'color' }
   ]));
   sec(panel, 'Mehr Einstellungen', false, box => addFields(box, [
-    ...pick('Kopfzeile und Logo', ['header.on', 'header.subtitle', 'header.font', 'header.bold', 'header.titleSize', 'header.subSize', 'header.rule']),
+    ...pick('Kopfzeile und Logo', ['header.on', 'header.textWithLogo', 'header.subtitle', 'header.font', 'header.bold', 'header.titleSize', 'header.subSize', 'header.rule']),
     ...except('Farben und Akzente', ['accent']),
     ...pick('Fußzeile', ['footer.size', 'footer.align', 'footer.color', 'back.footer'])
   ]));

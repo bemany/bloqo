@@ -129,6 +129,21 @@
         text(str, x, yBase, sizePt, font, col) {
           ops.push(`BT /${FONT_RES[font] || 'F1'} ${n(sizePt)} Tf ${color(col, false)} 1 0 0 1 ${X(x)} ${Y(yBase)} Tm ${pdfString(str)} Tj ET`);
         },
+        /* gefüllter Vektorpfad aus SVG-Pfaddaten (absolute M, L, C, Q, Z wie von opentype.js) */
+        path(d, col, ox = 0, oy = 0) {
+          const tok = d.match(/[MLCQZ]|-?[\d.]+(?:e-?\d+)?/gi) || [];
+          let i = 0, cx = 0, cy = 0, out = color(col, false) + ' ';
+          const num = () => parseFloat(tok[i++]);
+          while (i < tok.length) {
+            const c = tok[i++];
+            if (c === 'M' || c === 'L') { cx = num() + ox; cy = num() + oy; out += `${X(cx)} ${Y(cy)} ${c === 'M' ? 'm' : 'l'} `; }
+            else if (c === 'C') { const a = [num() + ox, num() + oy, num() + ox, num() + oy, num() + ox, num() + oy]; out += `${X(a[0])} ${Y(a[1])} ${X(a[2])} ${Y(a[3])} ${X(a[4])} ${Y(a[5])} c `; cx = a[4]; cy = a[5]; }
+            else if (c === 'Q') { const qx = num() + ox, qy = num() + oy, ex = num() + ox, ey = num() + oy;
+              out += `${X(cx + 2 / 3 * (qx - cx))} ${Y(cy + 2 / 3 * (qy - cy))} ${X(ex + 2 / 3 * (qx - ex))} ${Y(ey + 2 / 3 * (qy - ey))} ${X(ex)} ${Y(ey)} c `; cx = ex; cy = ey; }
+            else if (c === 'Z' || c === 'z') out += 'h ';
+          }
+          ops.push(out + 'f');
+        },
         image(key, dataUrl, x, y, w, h) {
           self.setImageSource(key, dataUrl);
           ops.push(`q ${L(w)} 0 0 ${L(h)} ${X(x)} ${Y(y + h)} cm /${self.imageName(key)} Do Q`);

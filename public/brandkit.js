@@ -191,3 +191,31 @@ export const PRESET_SCHEMES = [
   { id: 'koralle', name: 'Koralle', accent: '#ff6b4a', text: '#16233a', line: '#f3cfc6' },
   { id: 'schlicht', name: 'Schlicht', accent: '#1d232b', text: '#1d232b', line: '#c4c8ce' }
 ];
+
+/* Hintergrundgrafik aufbereiten: Strichfarbe setzen (Farbe kommt oft nur aus dem CSS der Website) und als PNG rastern */
+export async function prepareGraphic(g, color) {
+  let url;
+  if (g.inline) {
+    let t = g.inline;
+    if (!/xmlns=/.test(t)) t = t.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    t = t.replace(/currentColor/g, color).replace(/\sclass\s*=\s*"[^"]*"/gi, '');
+    const lineArt = /fill-none|fill="none"/i.test(g.inline) || !/\sfill="(?!none)/i.test(g.inline);
+    t = t.replace(/<svg\b([^>]*)>/i, (m, a) => `<svg${a.replace(/\s(width|height|preserveAspectRatio)="[^"]*"/gi, '')} width="${g.w}" height="${g.h}" ${lineArt ? `fill="none" stroke="${color}"` : `fill="${color}"`}>`);
+    url = svgToDataUrl(t);
+  } else {
+    const r = await fetch('/api/image?url=' + encodeURIComponent(g.url));
+    if (!r.ok) throw new Error('Grafik nicht ladbar');
+    url = await blobToDataUrl(await r.blob());
+  }
+  return await new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const w0 = img.naturalWidth || g.w || 1200, h0 = img.naturalHeight || g.h || 360, k = 2400 / w0;
+      const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res({ src: c.toDataURL('image/png'), w: c.width, h: c.height });
+    };
+    img.onerror = () => rej(new Error('Grafik nicht lesbar'));
+    img.src = url;
+  });
+}

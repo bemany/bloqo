@@ -2,8 +2,9 @@
    Speichert wie der Editor nur im Browser (gleicher Schlüssel), Teilen per Link. */
 import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES, STANDARD_SHEETS, scaleBlock, logoMaxH, patternFor } from './engine.js';
 import { PAPERS, quote, eur } from './pricing.js';
+import { ensureFonts, measureWith, textPath, fontReady, loadFont } from './fontkit.js';
 import { printPdf, homePdf } from './exporter.js';
-import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite } from './brandkit.js';
+import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite, prepareGraphic } from './brandkit.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
 const $ = id => document.getElementById(id);
@@ -15,7 +16,7 @@ let brand = null, busy = false, err = '';
 let viewIdx = null;
 let hoverPreview = null; // welche Seite die große Vorschau zeigt
 let curScheme = null; // gewähltes Farbschema, bleibt beim Wechsel der Vorlage erhalten
-let order = { paper: 'premium100', blocks: 10, shipping: true, sent: false, sending: false };
+let order = { paper: sessionStorage.getItem('bloqo-paper') || 'premium100', blocks: 10, shipping: true, sent: false, sending: false };
 
 function load() { try { const r = localStorage.getItem(STORE_KEY); return r ? sanitize(JSON.parse(r)).design : null; } catch (e) { return null; } }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { try { const s = Object.assign({}, state, { logo: null }); localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e2) {} } }
@@ -26,6 +27,7 @@ function measure(s, sizePt, font) {
   mctx.font = `${bold ? 'bold ' : ''}100px ${FAMILY[fam]}`;
   return mctx.measureText(s).width / 100 * sizePt * MM;
 }
+const M = measureWith(measure);  // misst Website-Schriften genau
 const blockSheets = (d = state) => d.pages.reduce((a, p) => a + p.count, 0);
 const contentIndex = d => Math.max(0, d.pages.findIndex(p => p.pattern.type !== 'cover'));
 const BIND_SHORT = { atoma: 'Atoma-Lochung', wire: 'Spiralbindung', iso2: 'Abheftlochung', iso4: 'Abheftlochung', glue: 'Abreißblock', none: 'lose Blätter' };
@@ -35,7 +37,7 @@ let mockSeq = 0;
 function pageSvg(d, idx, bg) {
   const pd = pageDesign(d, idx);
   const m = bindingMarks(d, 'front');
-  return renderSvg(pd, 'front', { guides: true, holes: d.bind !== 'glue', zoneTint: false, holeFill: bg, measure }).svg
+  return renderSvg(pd, 'front', { guides: true, holes: d.bind !== 'glue', cutHoles: true, zoneTint: false, holeFill: bg, measure: M, textPath, paper: PAPERS[order.paper] }).svg
     .replace(/width="[\d.]+mm" height="[\d.]+mm"/, `x="0" y="0" width="${m.W}" height="${m.H}"`);
 }
 /* turn: {from, dir} blättert sichtbar von Seite "from" zur Seite idx (dir 1 vorwärts, -1 zurück) */
@@ -53,7 +55,8 @@ function mockup(d, idx = contentIndex(d), bg = '#ebe8e1', turn = null) {
   const padL = 12, padT = 12, padR = 9, padB = 9;
   let back = '';
   const n = d.bind === 'glue' ? 3 : 2;
-  for (let i = n; i >= 1; i--) back += `<rect x="${i * 1.1}" y="${i * 1.1}" width="${W}" height="${H}" fill="${d.bind === 'glue' && i === n ? '#8a7d6b' : '#fbfaf7'}" stroke="#d8d4cb" stroke-width="0.25"/>`;
+  const tone = (PAPERS[order.paper] || {}).tone || '#fbfaf7';
+  for (let i = n; i >= 1; i--) back += `<rect x="${i * 1.1}" y="${i * 1.1}" width="${W}" height="${H}" fill="${d.bind === 'glue' && i === n ? '#8a7d6b' : tone}" stroke="#d8d4cb" stroke-width="0.25"/>`;
   let bind = '', defs = '';
   const gid = 'silver' + (++mockSeq);
   const along = (pos, u0, du, w) => m.edge === 'top' ? `x="${pos - w / 2}" y="${u0}" width="${w}" height="${du}"` : `x="${u0}" y="${pos - w / 2}" width="${du}" height="${w}"`;
@@ -120,7 +123,9 @@ function recipeIn(id) {
 
 /* ---------- Schritte ---------- */
 const STEPS = ['Logo', 'Block', 'Fertig'];
+let fontLoading = false;
 function render() {
+  if (state.brandFont && !fontReady() && !fontLoading) { fontLoading = true; ensureFonts(state).then(() => { fontLoading = false; render(); }); }
   sessionStorage.setItem('bloqo-step', step);
   $('progress').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'done' : ''}"><button type="button" data-s="${i}"><b>${i + 1}</b>${s}</button></li>`).join('');
   $('progress').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.s));
@@ -170,6 +175,30 @@ function schemeRow(D) {
   D.appendChild(wrap);
 }
 
+/* Marke ergänzen: freie Schriften (Google Fonts) und aufbereitete Hintergrundgrafiken */
+async function enrichBrand(b) {
+  b.freeFonts = [];
+  for (const f of (b.fonts || []).slice(0, 4)) { if (await loadFont(f.name, 400)) b.freeFonts.push(f); if (b.freeFonts.length >= 2) break; }
+  b.decor = [];
+  for (const g of (b.graphics || []).slice(0, 3)) { try { b.decor.push(Object.assign(await prepareGraphic(g, state.header.color || '#16233a'), { raw: g })); } catch (e) {} }
+}
+const logoRef = l => l ? (l.url || 'inline:' + brand.logos.indexOf(l)) : '';
+
+/* Schriftwahl: freie Website-Schriften oder Standard */
+function fontRow(F) {
+  const opts = [...((brand && brand.freeFonts) || []).map(f => ({ id: f.name, label: f.name, f })), ...(!brand && state.brandFont ? [{ id: state.brandFont.family, label: state.brandFont.family, f: { name: state.brandFont.family, category: state.brandFont.category } }] : []), { id: '_std', label: 'Standard' }];
+  opts.forEach(o => {
+    const on = o.id === '_std' ? state.header.font !== 'brand' : state.header.font === 'brand' && state.brandFont && state.brandFont.family === o.id;
+    const b = document.createElement('button'); b.type = 'button'; b.className = on ? 'on' : ''; b.textContent = o.label;
+    b.onclick = async () => {
+      if (o.id === '_std') { state.header.font = 'sans'; render(); return; }
+      state.brandFont = { family: o.f.name, category: o.f.category }; state.header.font = 'brand';
+      await ensureFonts(state); render();
+    };
+    F.appendChild(b);
+  });
+}
+
 /* Schritt 1: Logo */
 function stepLogo(c) {
   c.append(html(`<h1>Euer Logo auf dem Block</h1>
@@ -188,13 +217,16 @@ function stepLogo(c) {
       if (brand.best) { await applyLogo(state, brand.best, brand); brand.picked = brand.best; }
       else err = 'Auf der Website haben wir kein passendes Logo gefunden. Ladet es einfach hoch.';
       curScheme = colorSchemes(brand, brand.best && brand.best.info)[0]; applyScheme(state, curScheme);
+      await enrichBrand(brand);
+      if (brand.freeFonts.length) { state.brandFont = { family: brand.freeFonts[0].name, category: brand.freeFonts[0].category }; state.header.font = 'brand'; await ensureFonts(state); }
+      state.ref = { site: v, logo: brand.best ? (brand.best.url || 'inline:' + brand.logos.indexOf(brand.best)) : '', decor: -1, decorPos: 'top' };
     } catch (ex) { err = ex.message; }
     busy = false; render();
   };
   $('upload').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 8e6) { toast('Das Logo ist zu groß (höchstens 8 MB).'); return; }
-    try { state.logo = await normalizeLogo(await blobToDataUrl(f)); state.header.title = ''; state.header.subtitle = ''; if (brand) brand.picked = null; render(); }
+    try { state.logo = await normalizeLogo(await blobToDataUrl(f)); state.header.title = ''; state.header.subtitle = ''; if (brand) brand.picked = null; if (state.ref) state.ref.logo = ''; render(); }
     catch (ex) { toast('Das Bild konnte nicht gelesen werden.'); }
   };
   const nl = $('nologo'); if (nl) nl.onclick = () => { state.logo = null; if (!state.header.title) state.header.title = brand ? brand.name : 'Firmenname'; render(); };
@@ -204,8 +236,12 @@ function stepLogo(c) {
     if (state.header.logoH > lmax) state.header.logoH = lmax;
     const card = html(`<div class="card"><h3>Logo</h3><div class="logos" id="logos"></div>
       <label class="row"><span>Größe</span><input type="range" id="lsize" min="5" max="${lmax}" step="0.5" value="${state.header.logoH}"><em id="lsv">${String(state.header.logoH).replace('.', ',')} mm</em></label>
+      <div class="row"><span>Im Kopf</span><div class="segs" id="lmode"><button type="button" data-v="logo" class="${state.header.useLogo !== false ? 'on' : ''}">Logo</button><button type="button" data-v="text" class="${state.header.useLogo === false ? 'on' : ''}">Text</button></div></div>
+      ${state.header.useLogo === false ? `<label class="row"><span>Text</span><input type="text" id="ttext" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>` : ''}
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].map(([k, l]) => `<button type="button" data-v="${k}" class="${state.header.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div></div>`);
+      <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
+      <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div>
+      ${brand && brand.decor && brand.decor.length ? `<div class="row top"><span>Grafik</span><div class="decor" id="decor"></div></div>` : ''}</div>`);
     c.append(card);
     const L = $('logos');
     const cands = brand ? brand.logos.slice(0, 4) : [];
@@ -214,18 +250,40 @@ function stepLogo(c) {
       b.className = 'logo' + (brand.picked === l ? ' on' : '') + (l.info.light ? ' dark' : '');
       b.title = l.info.light ? 'Helles Logo, wird für weißes Papier dunkel eingefärbt' : 'Dieses Logo nehmen';
       b.innerHTML = `<img alt="" src="${l.data}">`;
-      b.onclick = async () => { await applyLogo(state, l, brand); brand.picked = l; curScheme = colorSchemes(brand, l.info)[0]; applyScheme(state, curScheme); render(); };
+      b.onclick = async () => { await applyLogo(state, l, brand); brand.picked = l; if (state.ref) state.ref.logo = logoRef(l); curScheme = colorSchemes(brand, l.info)[0]; applyScheme(state, curScheme); render(); };
       L.appendChild(b);
     });
     if (!cands.length || !brand || !brand.picked) { const cur = document.createElement('div'); cur.className = 'logo on'; cur.innerHTML = `<img alt="" src="${state.logo.src}">`; L.prepend(cur); }
     $('lsize').oninput = e => { state.header.logoH = +e.target.value; $('lsv').textContent = String(e.target.value).replace('.', ',') + ' mm'; renderShow(); save(); };
     $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
+    $('lmode').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.useLogo = b.dataset.v === 'logo'; if (!state.header.useLogo && !state.header.title) state.header.title = brand ? brand.name : 'Firmenname'; render(); });
+    const tt = $('ttext'); if (tt) tt.oninput = e => { state.header.title = e.target.value; renderShow(); save(); };
+    fontRow($('fonts'));
+    const DC = $('decor');
+    if (DC) {
+      const none = document.createElement('button'); none.type = 'button'; none.className = 'dec' + (!state.decor ? ' on' : ''); none.textContent = 'Keine';
+      none.onclick = () => { state.decor = null; if (state.ref) state.ref.decor = -1; render(); }; DC.appendChild(none);
+      brand.decor.forEach((g, gi) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'dec' + (state.decor && state.decor.src === g.src ? ' on' : '');
+        b.innerHTML = `<img alt="Grafik" src="${g.src}">`;
+        b.onclick = () => { state.decor = { src: g.src, w: g.w, h: g.h, opacity: 0.22, pos: (state.decor && state.decor.pos) || 'top' }; if (state.ref) { state.ref.decor = gi; state.ref.decorPos = state.decor.pos; } render(); };
+        DC.appendChild(b);
+      });
+      if (state.decor) {
+        const seg = document.createElement('div'); seg.className = 'segs mini';
+        seg.innerHTML = ['top', 'bottom'].map(v => `<button type="button" data-v="${v}" class="${state.decor.pos === v ? 'on' : ''}">${v === 'top' ? 'Oben' : 'Unten'}</button>`).join('');
+        seg.querySelectorAll('button').forEach(b => b.onclick = () => { state.decor.pos = b.dataset.v; if (state.ref) state.ref.decorPos = b.dataset.v; render(); });
+        DC.appendChild(seg);
+      }
+    }
     schemeRow($('dots'));
   } else if (!busy) {
     c.append(html(`<div class="card"><h3>Ohne Logo</h3><label class="row"><span>Name</span><input type="text" id="title" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>
-      <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div></div>`));
+      <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
+      <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div></div>`));
     $('title').oninput = e => { state.header.title = e.target.value; renderShow(); save(); };
     schemeRow($('dots'));
+    fontRow($('fonts'));
   }
   c.append(cta('Weiter: Block wählen', () => go(1)));
 }
@@ -317,21 +375,34 @@ function openZoom({ title, sub, pages, actions }, fromEl) {
   const nav = document.createElement('div'); nav.className = 'sp-nav'; nav.hidden = true;
   nav.innerHTML = '<button type="button" class="sp-prev" aria-label="Vorige Seite">‹</button><button type="button" class="sp-next" aria-label="Nächste Seite">›</button>';
   ov.appendChild(nav);
+  // Karussell: gewählte Seite groß in der Mitte, Nachbarn kleiner links und rechts
+  let home = null;
   const focusOn = k => {
     if (n < 2) return;
-    figs.forEach(f => { f.getAnimations().forEach(a => a.cancel()); f.classList.remove('focus'); });
+    if (!home) home = figs.map(f => f.querySelector('.sp').getBoundingClientRect());
     focus = k;
     ov.classList.toggle('focusing', k >= 0);
     nav.hidden = k < 0;
-    if (k < 0) return;
-    const f = figs[k], r = f.querySelector('.sp').getBoundingClientRect();
-    const targetH = window.innerHeight * 0.8, sc = Math.min(targetH / r.height, (window.innerWidth * 0.8) / r.width);
-    const dx = window.innerWidth / 2 - (r.left + r.width / 2), dy = window.innerHeight / 2 - (r.top + r.height / 2);
-    f.classList.add('focus');
-    f.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    // Überschrift wechselt mit der Seite
+    const hd = ov.querySelector('.spread-head');
+    if (k < 0) { hd.querySelector('h2').textContent = title; hd.querySelector('p').textContent = sub || ''; }
+    else { const pg = pages[k]; hd.querySelector('h2').textContent = pg.name || title; hd.querySelector('p').textContent = `${pg.count ? pg.count + '× im Block · ' : ''}Seite ${k + 1} von ${n}`; }
+    if (k < 0) { figs.forEach(f => { f.style.transform = ''; f.style.opacity = ''; f.classList.remove('focus', 'side'); }); return; }
+    const big = Math.min(window.innerHeight * 0.78 / home[k].height, window.innerWidth * 0.5 / home[k].width);
+    const bigW = home[k].width * big, side = big * 0.55, sideW = home[k].width * side, gap = 28;
+    figs.forEach((f, i) => {
+      const r = home[i], off = i - k;
+      const sc = off === 0 ? big : Math.abs(off) === 1 ? side : side * 0.8;
+      const cx = window.innerWidth / 2 + (off === 0 ? 0 : Math.sign(off) * (bigW / 2 + gap + sideW / 2 + (Math.abs(off) - 1) * (sideW + gap)));
+      const dx = cx - (r.left + r.width / 2), dy = window.innerHeight / 2 - (r.top + r.height / 2);
+      f.style.transform = `translate(${dx}px, ${dy}px) scale(${sc})`;
+      f.style.opacity = off === 0 ? 1 : Math.abs(off) === 1 ? 0.8 : 0;
+      f.classList.toggle('focus', off === 0); f.classList.toggle('side', Math.abs(off) === 1);
+    });
     nav.querySelector('.sp-prev').disabled = k === 0; nav.querySelector('.sp-next').disabled = k === n - 1;
   };
   figs.forEach((f, k) => { f.onclick = e => { e.stopPropagation(); focusOn(focus === k ? -1 : k); }; });
+  window.addEventListener('resize', () => { if (focus >= 0) { const k = focus; figs.forEach(f => { f.style.transform = ''; }); home = null; requestAnimationFrame(() => focusOn(k)); } });
   nav.querySelector('.sp-prev').onclick = e => { e.stopPropagation(); if (focus > 0) focusOn(focus - 1); };
   nav.querySelector('.sp-next').onclick = e => { e.stopPropagation(); if (focus < n - 1) focusOn(focus + 1); };
   const esck = e => {
@@ -357,7 +428,7 @@ function openSpread(r, fromEl) {
   const d = state;
   openZoom({
     title: r.name, sub: `${r.desc} · ${caption(d)}`,
-    pages: d.pages.map((p, i) => ({ svg: pageSvg(d, i, '#ffffff'), label: `<b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}` })),
+    pages: d.pages.map((p, i) => ({ svg: pageSvg(d, i, '#ffffff'), label: `<b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}`, name: p.name || PATTERN_NAMES[p.pattern.type], count: p.count })),
     actions: [{ label: 'Andere Vorlage' }, { label: 'Diese nehmen, weiter', primary: true, run: () => go(2) }]
   }, fromEl);
 }
@@ -382,18 +453,18 @@ function stepDone(c) {
     </div>
     <div class="choice slim"><h3>Selbst drucken</h3><div class="btns"><button type="button" id="pdf1">PDF Druckerei</button><button type="button" id="pdf2">PDF zu Hause (A4)</button><button type="button" id="share">Link teilen</button></div></div>`));
   if (!order.sent) {
-    $('paper').querySelectorAll('button').forEach(b => b.onclick = () => { order.paper = b.dataset.v; render(); });
+    $('paper').querySelectorAll('button').forEach(b => b.onclick = () => { order.paper = b.dataset.v; sessionStorage.setItem('bloqo-paper', order.paper); render(); });
     const setBlocks = v => { order.blocks = Math.max(1, Math.min(500, Math.round(v) || 1)); render(); };
     $('minus').onclick = () => setBlocks(order.blocks - (order.blocks > 10 ? 5 : 1));
     $('plus').onclick = () => setBlocks(order.blocks + (order.blocks >= 10 ? 5 : 1));
     $('blocks').onchange = e => setBlocks(+e.target.value);
     $('ask').onsubmit = e => { e.preventDefault(); sendRequest(new FormData(e.target), q); };
   }
-  $('pdf1').onclick = () => guard(async () => { const r = await printPdf(state, measure); download(r.blob, fileBase() + '_druckerei.pdf'); toast(`PDF mit ${blockSheets()} Blatt, 3 mm Beschnitt und Schnittmarken.`); });
-  $('pdf2').onclick = () => guard(async () => { const r = await homePdf(state, measure); download(r.blob, fileBase() + '_a4.pdf'); toast(`${r.sheets} A4-Bögen mit je ${r.perSheet} Blatt. In Originalgröße drucken${r.tight ? ', am besten randlos' : ''}.`); });
+  $('pdf1').onclick = () => guard(async () => { const r = await printPdf(state, M, textPath); download(r.blob, fileBase() + '_druckerei.pdf'); toast(`PDF mit ${blockSheets()} Blatt, 3 mm Beschnitt und Schnittmarken.`); });
+  $('pdf2').onclick = () => guard(async () => { const r = await homePdf(state, M, textPath); download(r.blob, fileBase() + '_a4.pdf'); toast(`${r.sheets} A4-Bögen mit je ${r.perSheet} Blatt. In Originalgröße drucken${r.tight ? ', am besten randlos' : ''}.`); });
   $('share').onclick = () => guard(async () => {
     const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-    try { await navigator.clipboard.writeText(link); toast(state.logo ? 'Link kopiert. Das Logo steckt nicht im Link.' : 'Link kopiert.'); } catch (e) { prompt('Link zum Design:', link); }
+    try { await navigator.clipboard.writeText(link); toast(state.logo && !(state.ref && state.ref.logo) ? 'Link kopiert. Hochgeladene Logos stecken nicht im Link, bitte separat schicken.' : 'Link kopiert. Logo und Grafik werden beim Öffnen von der Website geladen.'); } catch (e) { prompt('Link zum Design:', link); }
   });
   // Zurück geht über die Schrittleiste oben, so bleibt alles ohne Scrollen sichtbar
 }
@@ -405,7 +476,7 @@ async function sendRequest(fd, q) {
     const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
     const summary = [`Design: ${state.name}`, `Block: ${caption()}`, `Aufbau: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}`,
       `Bindung: ${BINDINGS[state.bind].name}`, `Papier: ${q.paper}`, `Menge: ${order.blocks} Blöcke (${q.sheets} Blatt)`, `Richtpreis: ${eur(q.total)} netto, ${eur(q.gross)} inkl. 19 % USt`].join('\n');
-    const pdf = await printPdf(state, measure);
+    const pdf = await printPdf(state, M, textPath);
     const pdfB64 = pdf.blob.size < 7e6 ? await blobToDataUrl(pdf.blob) : '';
     const res = await fetch('/api/anfrage', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...data, link, summary, logo: state.logo ? state.logo.src : '', pdf: pdfB64, pdfName: fileBase() + '_druckerei.pdf' }) });
@@ -428,12 +499,28 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 4500); }
 async function guard(fn) { try { await fn(); } catch (e) { console.error(e); toast('Das hat nicht geklappt: ' + (e.message || e)); } }
 
+async function restoreRef() {
+  const rf = state.ref;
+  if (!rf || !rf.site) return;
+  toast('Logo und Grafik werden von der Website geladen …');
+  try {
+    const keep = { accent: state.accent, color: state.header.color, footer: state.footer.color, pages: state.pages.map(p => p.pattern.color), title: state.header.title };
+    brand = await fetchBrand(rf.site);
+    await enrichBrand(brand);
+    const l = rf.logo.startsWith('inline:') ? brand.logos[+rf.logo.slice(7)] : brand.logos.find(x => x.url === rf.logo);
+    if (l) { await applyLogo(state, l, brand); brand.picked = l; }
+    // Farben und Texte aus dem Link haben Vorrang
+    state.accent = keep.accent; state.header.color = keep.color; state.footer.color = keep.footer; state.header.title = keep.title;
+    state.pages.forEach((p, i) => { if (keep.pages[i]) p.pattern.color = keep.pages[i]; });
+    if (rf.decor >= 0 && brand.decor[rf.decor]) { const g = brand.decor[rf.decor]; state.decor = { src: g.src, w: g.w, h: g.h, opacity: 0.22, pos: rf.decorPos }; }
+  } catch (e) { toast('Logo konnte nicht geladen werden: ' + e.message); }
+}
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (!p.get('d') && !p.get('logo')) return;
   history.replaceState(null, '', location.pathname);
   try {
-    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 1; }
+    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 1; await restoreRef(); }
     if (p.get('logo')) { const r = await fetch('/api/image?url=' + encodeURIComponent(p.get('logo'))); if (r.ok) { state.logo = await normalizeLogo(await blobToDataUrl(await r.blob())); state.header.title = ''; } }
     toast('Design aus dem Link geladen.');
   } catch (e) { toast('Der Link ließ sich nicht ganz laden.'); }

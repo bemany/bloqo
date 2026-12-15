@@ -1,8 +1,10 @@
 /* PDF-Export für Assistent und Editor: Druckerei (alle Blätter, Beschnitt, Schnittmarken) und A4-Bögen */
 import { pageSize, buildScene, pageDesign, sheetList } from './engine.js';
 
+let TP = null;
 function paintItems(pt, items, ox, oy) {
   for (const it of items) {
+    if (it.t === 'text' && it.font.startsWith('brand')) { const d = TP && TP(it); if (d) { pt.path(d, it.c, ox, oy); continue; } it = Object.assign({}, it, { font: it.font.replace('brand', 'sans') }); }
     switch (it.t) {
       case 'rect': pt.rect(it.x + ox, it.y + oy, it.w, it.h, it.fill, it.stroke, it.sw); break;
       case 'line': pt.line(it.x1 + ox, it.y1 + oy, it.x2 + ox, it.y2 + oy, it.c, it.w); break;
@@ -21,7 +23,8 @@ function cropMarks(pt, x, y, w, h, off, len) {
 }
 const sides = st => st.back.on ? ['front', 'back'] : ['front'];
 
-export async function printPdf(st, measure) {
+export async function printPdf(st, measure, textPath) {
+  TP = textPath || null;
   const bleed = +st.print.bleed, slug = st.print.marks ? 8 : 0;
   const doc = new MiniPDF(st.name);
   const cache = {};
@@ -37,7 +40,8 @@ export async function printPdf(st, measure) {
   return { blob: await doc.build(), pages: doc.pages.length };
 }
 
-export async function homePdf(st, measure) {
+export async function homePdf(st, measure, textPath) {
+  TP = textPath || null;
   const { W, H } = pageSize(st);
   let best = null;
   for (const pr of [5, 0]) for (const [aw, ah] of [[210, 297], [297, 210]]) {
