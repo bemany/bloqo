@@ -19,7 +19,8 @@ export async function onRequest({ request, env }) {
   if (!name) return json({ error: 'Bitte einen Namen angeben.' }, 400);
   if (!/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(email)) return json({ error: 'Bitte eine gültige E-Mail-Adresse angeben.' }, 400);
   const host = new URL(request.url).host;
-  if (link && !link.startsWith(`https://${host}/app/#`) && !link.startsWith(`http://${host}/app/#`)) return json({ error: 'Ungültiger Design-Link.' }, 400);
+  const okLink = ['/app/#', '/s/'].some(p => link.startsWith(`https://${host}${p}`) || link.startsWith(`http://${host}${p}`));
+  if (link && !okLink) return json({ error: 'Ungültiger Design-Link.' }, 400);
   const text = `Neue Druckanfrage über ${host}\n\nName: ${name}\nE-Mail: ${email}\n\n${summary}\n\nNachricht:\n${note || '(keine)'}\n\nDesign-Link:\n${link || '(keiner)'}\n`;
   // Anhänge: Logo und Druck-PDF, nur als geprüfte Data-URLs
   const attachments = [];
@@ -32,6 +33,10 @@ export async function onRequest({ request, env }) {
     headers: { 'Authorization': `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: env.ANFRAGE_FROM, to: [env.ANFRAGE_TO], reply_to: email, subject: `Druckanfrage: ${name}`, text: text + (attachments.length ? `\nAnhänge: ${attachments.map(a => a.filename).join(', ')}\n` : ''), ...(attachments.length ? { attachments } : {}) })
   });
-  if (!res.ok) return json({ error: 'Senden fehlgeschlagen, bitte später noch einmal.' }, 502);
+  if (!res.ok) {
+    // Grund fürs Log (Cloudflare), ohne Kundendaten
+    console.error('Resend', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    return json({ error: 'Senden fehlgeschlagen, bitte später noch einmal.' }, 502);
+  }
   return json({ ok: true });
 }
