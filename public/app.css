@@ -54,6 +54,54 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
 .logo-box{grid-column:1/-1; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
 .logo-box img{max-height:40px; max-width:120px; border:1px solid var(--line); border-radius:4px; background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px}
 
+/* Schritte */
+.steps{display:grid; grid-template-columns:repeat(4,1fr); gap:4px; padding:12px 12px 4px; position:sticky; top:0; background:#fff; z-index:2; border-bottom:1px solid var(--line)}
+.step{display:flex; flex-direction:column; align-items:center; gap:4px; border:0; background:none; padding:6px 2px; font-size:12px; color:var(--mute)}
+.step b{width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:#eef0f3; color:var(--mute); font-size:13px}
+.step.on b{background:var(--acc); color:#fff}
+.step.done b{background:#d6e4f3; color:var(--acc)}
+.step.on span{color:var(--ink); font-weight:600}
+.step-hint{margin:10px 16px 4px; font-size:13px; color:var(--mute)}
+.step-cur{margin:0 16px 6px; font-size:12px; color:var(--acc2); font-weight:600}
+.step-nav{display:flex; justify-content:space-between; gap:10px; padding:16px}
+.step-nav .primary{margin-left:auto}
+/* Bausteine */
+.pages-box{grid-column:1/-1; display:flex; flex-direction:column; gap:10px}
+.pages{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; counter-reset:pg}
+.pages li{display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:8px; padding:4px 6px; counter-increment:pg}
+.pages li::before{content:counter(pg); font-size:11px; color:var(--mute); width:14px; text-align:center}
+.pages li.on{border-color:var(--acc); box-shadow:0 0 0 2px rgba(31,58,95,.12)}
+.pg-sel{flex:1; border:0; background:none; text-align:left; padding:6px 4px; display:flex; flex-direction:column; min-width:0}
+.pg-name{font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pg-meta{font-size:11px; color:var(--mute)}
+.pg-count{width:64px; font:inherit; padding:6px; border:1px solid var(--line); border-radius:6px; text-align:right}
+.pg-act{display:flex; gap:2px}
+.pg-act button{padding:4px 7px; font-size:13px}
+.pages-total{font-size:12px; color:var(--mute); margin:0}
+.strip{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px}
+.thumb{position:relative; width:58px; padding:0; border:2px solid transparent; border-radius:4px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.thumb.on{border-color:var(--acc)}
+.thumb svg{display:block; width:100%; height:auto; filter:none}
+.thumb span{position:absolute; right:2px; bottom:2px; background:var(--acc); color:#fff; font-size:10px; border-radius:4px; padding:0 4px}
+/* Zusammenfassung */
+.summary-box{grid-column:1/-1}
+.sum{list-style:none; margin:0 0 12px; padding:0; display:flex; flex-direction:column; gap:8px}
+.sum li{display:flex; flex-direction:column; gap:2px}
+.sum span{font-size:12px; color:var(--mute)}
+.sum-actions{display:flex; flex-direction:column; gap:8px}
+.ro{padding:9px 0; font-size:15px}
+
+/* Druck auf Anfrage */
+.order-box{grid-column:1/-1}
+.order-fields{padding:10px 0 0 !important}
+.quote{margin-top:12px; background:#f6f7f9; border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; font-size:13px}
+.q-total{display:flex; justify-content:space-between; align-items:baseline}
+.q-total strong{font-size:22px; color:var(--acc)}
+.q-row{display:flex; justify-content:space-between; gap:10px; color:var(--mute)}
+.q-row span:last-child{color:var(--ink); white-space:nowrap}
+.q-more summary{cursor:pointer; color:var(--acc2); margin:4px 0; font-size:12px}
+.q-more .q-row{margin-top:4px}
+
 /* Marke */
 .brand-box{grid-column:1/-1}
 .brand-row{display:flex; gap:8px}
@@ -97,6 +145,9 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
   .info{display:none}
   .preview{flex:none; min-height:0; height:38vh; height:38dvh}
   .preview svg{height:100%; width:auto; max-width:100%}
+  .strip{flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; margin-top:6px}
+  .thumb{flex:none; width:40px}
+  .steps{top:0}
   .hint{display:none}
   aside{height:auto; position:static; border-right:0; overflow:visible}
   .f input[type=text],.f input[type=number],.f select,.brand-row input{font-size:16px; min-height:42px}

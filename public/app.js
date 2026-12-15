@@ -1,11 +1,14 @@
 /* Atoma Notizblatt Designer: Oberfläche und Exporte.
    Zwischenstand im localStorage dieses Browsers, Sicherung per JSON, Teilen per Link (#d=...). */
-import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare } from './engine.js';
+import { PAPERS, quote, eur, TIERS, ORDER_EMAIL, MIN_ORDER_SHEETS } from './pricing.js';
+import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES } from './engine.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
 
-let state = load() || clone(DEFAULTS);
+let state = load() || sanitize(DEFAULTS).design;
 let side = 'front';
+let sel = 0;   // gewählter Baustein
+let step = 0;  // Schritt im Ablauf
 let brand = null; // Ergebnis der Marken-Erkennung, nur im Speicher
 let brandBusy = false;
 
@@ -32,8 +35,12 @@ function save() {
     }
   }, 300);
 }
-const get = path => path.split('.').reduce((o, k) => o && o[k], state);
-const set = (path, val) => { const ks = path.split('.'); let o = state; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; };
+// Lineatur-Felder gehören zum gewählten Baustein
+const mapPath = path => path.startsWith('pattern.') ? `pages.${sel}.${path}` : path;
+const get = path => mapPath(path).split('.').reduce((o, k) => o && o[k], state);
+const set = (path, val) => { const ks = mapPath(path).split('.'); let o = state; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; };
+const curPage = () => state.pages[Math.min(sel, state.pages.length - 1)];
+const blockSheets = () => state.pages.reduce((a, p) => a + p.count, 0);
 
 /* Textmessung im Browser: Arial/Liberation entsprechen Helvetica in der Breite */
 const mctx = document.createElement('canvas').getContext('2d');
@@ -69,19 +76,23 @@ const sides = st => st.back.on ? ['front', 'back'] : ['front'];
 async function exportPrintPdf() {
   const st = state, bleed = +st.print.bleed, slug = st.print.marks ? 8 : 0;
   const doc = new MiniPDF(st.name);
-  for (const s of sides(st)) {
-    const sc = buildScene(st, s, bleed, measure);
-    const pw = sc.W + 2 * (bleed + slug), ph = sc.H + 2 * (bleed + slug);
-    const ox = bleed + slug, oy = bleed + slug;
-    const pt = doc.painter(ph);
-    pt.save(); pt.clipRect(ox - bleed, oy - bleed, sc.W + 2 * bleed, sc.H + 2 * bleed);
-    paintItems(pt, sc.items, ox, oy);
-    pt.restore();
-    if (st.print.marks) cropMarks(pt, ox, oy, sc.W, sc.H, bleed + 1, 5);
-    doc.addPage({ w: pw, h: ph, ops: pt.ops, trim: { x: ox, y: oy, w: sc.W, h: sc.H }, bleed: { x: ox - bleed, y: oy - bleed, w: sc.W + 2 * bleed, h: sc.H + 2 * bleed } });
+  const cache = {};
+  const scene = (i, s) => cache[i + s] || (cache[i + s] = buildScene(pageDesign(st, i), s, bleed, measure));
+  for (const i of sheetList(st)) {
+    for (const s of sides(st)) {
+      const sc = scene(i, s);
+      const pw = sc.W + 2 * (bleed + slug), ph = sc.H + 2 * (bleed + slug);
+      const ox = bleed + slug, oy = bleed + slug;
+      const pt = doc.painter(ph);
+      pt.save(); pt.clipRect(ox - bleed, oy - bleed, sc.W + 2 * bleed, sc.H + 2 * bleed);
+      paintItems(pt, sc.items, ox, oy);
+      pt.restore();
+      if (st.print.marks) cropMarks(pt, ox, oy, sc.W, sc.H, bleed + 1, 5);
+      doc.addPage({ w: pw, h: ph, ops: pt.ops, trim: { x: ox, y: oy, w: sc.W, h: sc.H }, bleed: { x: ox - bleed, y: oy - bleed, w: sc.W + 2 * bleed, h: sc.H + 2 * bleed } });
+    }
   }
   download(await doc.build(), fileBase() + '_druckerei.pdf');
-  toast(`PDF mit ${bleed} mm Beschnitt${st.print.marks ? ' und Schnittmarken' : ''} erstellt.`);
+  toast(`PDF mit ${blockSheets()} Blatt (${doc.pages.length} Seiten), ${bleed} mm Beschnitt${st.print.marks ? ' und Schnittmarken' : ''}.`);
 }
 
 async function exportHomePdf() {
@@ -96,25 +107,31 @@ async function exportHomePdf() {
   }
   if (!best) best = { aw: W <= H ? 210 : 297, ah: W <= H ? 297 : 210, nx: 1, ny: 1, n: 1 };
   const doc = new MiniPDF(st.name);
-  for (const s of sides(st)) {
-    const sc = buildScene(st, s, 0, measure);
-    const pt = doc.painter(best.ah);
-    const gx = (best.aw - best.nx * W) / 2, gy = (best.ah - best.ny * H) / 2;
-    const portrait = best.aw < best.ah;
-    for (let i = 0; i < best.nx; i++) for (let j = 0; j < best.ny; j++) {
-      // Rückseite: beim Wenden über die lange Kante liegen Vorder- und Rückseite aufeinander
-      const col = s === 'back' && portrait ? best.nx - 1 - i : i;
-      const row = s === 'back' && !portrait ? best.ny - 1 - j : j;
-      const ox = gx + col * W, oy = gy + row * H;
-      pt.save(); pt.clipRect(ox, oy, W, H); paintItems(pt, sc.items, ox, oy); pt.restore();
+  const cache = {};
+  const scene = (i, s) => cache[i + s] || (cache[i + s] = buildScene(pageDesign(st, i), s, 0, measure));
+  const list = sheetList(st);
+  const gx = (best.aw - best.nx * W) / 2, gy = (best.ah - best.ny * H) / 2;
+  const portrait = best.aw < best.ah;
+  for (let c = 0; c < list.length; c += best.n) {
+    const chunk = list.slice(c, c + best.n);
+    for (const s of sides(st)) {
+      const pt = doc.painter(best.ah);
+      chunk.forEach((pi, k) => {
+        const i = k % best.nx, j = Math.floor(k / best.nx);
+        // Rückseite: beim Wenden über die lange Kante liegen Vorder- und Rückseite aufeinander
+        const col = s === 'back' && portrait ? best.nx - 1 - i : i;
+        const row = s === 'back' && !portrait ? best.ny - 1 - j : j;
+        const ox = gx + col * W, oy = gy + row * H;
+        pt.save(); pt.clipRect(ox, oy, W, H); paintItems(pt, scene(pi, s).items, ox, oy); pt.restore();
+      });
+      for (let i = 0; i <= best.nx; i++) { const x = gx + i * W; if (gy > 2) { pt.line(x, 0.5, x, gy - 1, '#999999', 0.1); pt.line(x, gy + best.ny * H + 1, x, best.ah - 0.5, '#999999', 0.1); } }
+      for (let j = 0; j <= best.ny; j++) { const y = gy + j * H; if (gx > 2) { pt.line(0.5, y, gx - 1, y, '#999999', 0.1); pt.line(gx + best.nx * W + 1, y, best.aw - 0.5, y, '#999999', 0.1); } }
+      doc.addPage({ w: best.aw, h: best.ah, ops: pt.ops });
     }
-    for (let i = 0; i <= best.nx; i++) { const x = gx + i * W; if (gy > 2) { pt.line(x, 0.5, x, gy - 1, '#999999', 0.1); pt.line(x, gy + best.ny * H + 1, x, best.ah - 0.5, '#999999', 0.1); } }
-    for (let j = 0; j <= best.ny; j++) { const y = gy + j * H; if (gx > 2) { pt.line(0.5, y, gx - 1, y, '#999999', 0.1); pt.line(gx + best.nx * W + 1, y, best.aw - 0.5, y, '#999999', 0.1); } }
-    doc.addPage({ w: best.aw, h: best.ah, ops: pt.ops });
   }
-  download(await doc.build(), fileBase() + '_a4-bogen.pdf');
-  const tight = (best.aw - best.nx * W) / 2 < 4 || (best.ah - best.ny * H) / 2 < 4;
-  toast(`${best.n} Blatt pro A4-Bogen. Drucken in Originalgröße (100 %)${tight ? ', am besten randlos' : ''}${st.back.on ? ', beidseitig über die lange Kante' : ''}.`);
+  download(await doc.build(), fileBase() + '_a4-boegen.pdf');
+  const tight = gx < 4 || gy < 4;
+  toast(`${Math.ceil(list.length / best.n)} A4-Bögen mit je ${best.n} Blatt. In Originalgröße (100 %) drucken${tight ? ', am besten randlos' : ''}${st.back.on ? ', beidseitig über die lange Kante' : ''}.`);
 }
 
 async function exportCalibration() {
@@ -153,7 +170,7 @@ async function exportCalibration() {
 }
 
 function exportSvg() {
-  const { svg } = renderSvg(state, side, { measure });
+  const { svg } = renderSvg(pageDesign(state, sel), side, { measure });
   download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: 'image/svg+xml' }), fileBase() + (side === 'back' ? '_rueckseite' : '') + '.svg');
 }
 
@@ -183,7 +200,7 @@ function importJson(file) {
       const obj = JSON.parse(r.result);
       if (!obj || typeof obj !== 'object' || !obj.pattern) throw new Error('kein Design');
       delete obj.app;
-      state = sanitize(obj).design;
+      state = sanitize(obj).design; sel = 0;
       buildPanel(); update();
       toast('Design geladen.');
     } catch (e) { toast('Die Datei ist kein gültiges Design.'); }
@@ -322,8 +339,69 @@ function brandBox() {
   return w;
 }
 
+/* ---------- Druck und Lochung auf Anfrage ---------- */
+const ORDER_KEY = 'atoma-notiz-order-v1';
+let order = (() => { try { return Object.assign({ paper: 'premium100', blocks: 5, perBlock: 50, shipping: true }, JSON.parse(localStorage.getItem(ORDER_KEY) || '{}')); } catch (e) { return { paper: 'premium100', blocks: 5, perBlock: 50, shipping: true }; } })();
+function orderQuote() {
+  const covers = state.pages.filter(p => p.pattern.type === 'cover').reduce((a, p) => a + p.count, 0);
+  return quote({ format: state.format === 'custom' ? 'A5' : state.format, paper: order.paper, sheets: order.blocks * blockSheets(), coverSheets: order.blocks * covers, duplex: state.back.on, shipping: order.shipping });
+}
+function orderBox() {
+  const w = document.createElement('div'); w.className = 'order-box';
+  const q = orderQuote();
+  const custom = state.format === 'custom';
+  w.innerHTML = `
+    <p class="mini">Ich drucke dein Design auf gutem Papier, schneide es und loche es mit dem Atoma Locher. Ein Hobby, kein Shop: Preise sind Richtwerte, die Bestellung läuft per Anfrage.</p>
+    <div class="fields order-fields">
+      <label class="f full"><span>Papier</span><select data-k="paper">${Object.entries(PAPERS).map(([k, p]) => `<option value="${k}"${k === order.paper ? ' selected' : ''}>${p.name}: ${p.desc}</option>`).join('')}</select></label>
+      <label class="f"><span>Anzahl Blöcke</span><input type="number" min="1" step="1" inputmode="numeric" data-k="blocks" value="${order.blocks}"></label>
+      <div class="f"><span>Blatt pro Block</span><b class="ro">${blockSheets()}</b></div>
+      <label class="f cb full"><input type="checkbox" data-k="shipping"${order.shipping ? ' checked' : ''}><span>Versand in Deutschland</span></label>
+    </div>
+    <div class="quote">
+      <div class="q-total"><span>Richtpreis</span><strong>${eur(q.total)}</strong></div>
+      <div class="q-row"><span>${q.sheets} Blatt ${q.format}${custom ? ' (eigenes Maß, wie A5 gerechnet)' : ''}, ${state.back.on ? 'beidseitig' : 'einseitig'}</span><span>${eur(q.goods)}</span></div>
+      <div class="q-row"><span>pro Block (${blockSheets()} Blatt)</span><span>${eur(q.goods / order.blocks)}</span></div>
+      <div class="q-row"><span>${q.shipping.name} (${q.shipping.grams} g)</span><span>${eur(q.shipping.eur)}</span></div>
+      <details class="q-more"><summary>Wie sich der Preis zusammensetzt</summary>
+        <div class="q-row"><span>Papier (${q.a4Sheets} A4-Bögen)</span><span>${eur(q.breakdown.material)}</span></div>
+        <div class="q-row"><span>Druck</span><span>${eur(q.breakdown.print)}</span></div>
+        <div class="q-row"><span>Zeit: Einrichten, Schneiden, ${q.strokes} × Lochen (${q.minutes} Min.)</span><span>${eur(q.breakdown.labor)}</span></div>
+        <div class="q-row"><span>Verpackung</span><span>${eur(q.breakdown.packaging)}</span></div>
+        <div class="q-row"><span>Aufschlag ${q.markupPct} % (${q.tier})</span><span>${eur(q.breakdown.markup)}</span></div>
+        <p class="mini">Mengenrabatt: Der Aufschlag sinkt von ${Math.round(TIERS[0].markup * 100)} % auf ${Math.round(TIERS[TIERS.length - 1].markup * 100)} % ${TIERS[TIERS.length - 1].label.replace('ab ', 'ab ')}. Mindestens ${MIN_ORDER_SHEETS} Blatt. Kleinunternehmer, keine Umsatzsteuer.</p>
+      </details>
+    </div>
+    <button type="button" class="primary wide" data-act="ask">Druck anfragen</button>`;
+  w.querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = el.dataset.k;
+    let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : Math.round(parseFloat(el.value));
+    if (typeof v === 'number') { if (!Number.isFinite(v) || v < 1) return; v = Math.min(k === 'blocks' ? 500 : 200, v); }
+    order[k] = v;
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch (e) {}
+    const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    buildPanel();
+    if (focus) { const el2 = document.querySelector(`.order-box [data-k="${focus}"]`); if (el2) { el2.focus(); if (el2.setSelectionRange && el2.type === 'text') el2.setSelectionRange(99, 99); } }
+  }));
+  w.querySelector('[data-act="ask"]').onclick = () => guard(askPrint);
+  return w;
+}
+async function askPrint() {
+  const q = orderQuote();
+  const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
+  const text = `Hallo,\n\nich möchte Notizblätter drucken und lochen lassen:\n\n- Design: ${state.name}\n- Format: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\n- Papier: ${q.paper}\n- Menge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\n- Aufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\n- Versand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\n- Richtpreis laut Rechner: ${eur(q.total)}\n\nDesign-Link: ${link}\n${state.logo ? '(Das Logo schicke ich als Datei mit.)\n' : ''}\nName:\nAdresse:\nWunschtermin:\n`;
+  if (ORDER_EMAIL) {
+    location.href = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent('Druckanfrage Notizblätter: ' + state.name)}&body=${encodeURIComponent(text)}`;
+  } else {
+    try { await navigator.clipboard.writeText(text); toast('Anfrage kopiert. Bitte per Mail oder Nachricht schicken.'); }
+    catch (e) { prompt('Anfrage zum Kopieren:', text); }
+  }
+}
+
 /* ---------- Bedienfeld ---------- */
-const SECTIONS = [
+/* Abschnitte des Bedienfelds */
+const SEC = {};
+[
   { title: 'Marke von Website', open: true, fields: [{ type: 'brand' }] },
   {
     title: 'Format und Lochrand', open: true, fields: [
@@ -399,6 +477,7 @@ const SECTIONS = [
       { note: 'Die Druckerei erhält ein PDF mit Endformat, Beschnitt und Schnittmarken. Text ist echte Schrift, Linien sind Vektoren.' }
     ]
   },
+  { title: 'Druck und Lochung auf Anfrage', fields: [{ type: 'order' }] },
   {
     title: 'Löcher (nur Vorschau)', fields: [
       { k: 'holes.autoCount', l: 'Anzahl automatisch', type: 'check', full: true },
@@ -410,6 +489,18 @@ const SECTIONS = [
       { note: 'Atoma veröffentlicht keine Lochmaße. Händler nennen 11 Ringe bei A4 und 8 bei A5. Die Werte hier sind Startwerte: <b>Messblatt</b> drucken (Menü Mehr), lochen, nachmessen und eintragen.' }
     ]
   }
+].forEach(x => { SEC[x.title] = x; });
+SEC['Vorlage'] = { title: 'Vorlage für diesen Baustein', open: true, fields: [{ k: '_preset', l: 'Lineatur übernehmen', type: 'preset', full: true }] };
+SEC['Lineatur'].open = true;
+SEC['Inhalt'] = { title: 'Bausteine des Blocks', open: true, fields: [{ type: 'pages' }] };
+SEC['Fertig'] = { title: 'Dein Block', open: true, fields: [{ type: 'summary' }] };
+
+/* Ablauf in vier Schritten */
+const STEPS = [
+  { name: 'Marke', hint: 'Logo, Farben, Kopf und Fuß gelten für alle Blätter.', secs: ['Marke von Website', 'Kopfzeile und Logo', 'Farben und Akzente', 'Fußzeile'] },
+  { name: 'Format', hint: 'Format, Lochung und Rückseite.', secs: ['Format und Lochrand', 'Rückseite und Druck', 'Löcher (nur Vorschau)'] },
+  { name: 'Inhalt', hint: 'Stell den Block aus Bausteinen zusammen, jeder mit eigener Vorlage und Anzahl.', secs: ['Inhalt', 'Vorlage', 'Lineatur'] },
+  { name: 'Fertig', hint: 'Prüfen, Druckdatei laden, Link teilen oder Druck anfragen.', secs: ['Fertig', 'Druck und Lochung auf Anfrage'] }
 ];
 
 function buildPanel() {
@@ -417,24 +508,137 @@ function buildPanel() {
   const openState = {};
   panel.querySelectorAll('details.sec').forEach(d => { openState[d.dataset.t] = d.open; });
   panel.innerHTML = '';
-  for (const sec of SECTIONS) {
+  // Schrittleiste
+  const nav = document.createElement('nav'); nav.className = 'steps';
+  STEPS.forEach((st, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'step' + (i === step ? ' on' : '') + (i < step ? ' done' : '');
+    b.innerHTML = `<b>${i + 1}</b><span>${st.name}</span>`;
+    b.onclick = () => goStep(i);
+    nav.appendChild(b);
+  });
+  panel.appendChild(nav);
+  const hint = document.createElement('p'); hint.className = 'step-hint'; hint.textContent = STEPS[step].hint; panel.appendChild(hint);
+  if (state.pages.length > 1 && step === 2) {
+    const cur = document.createElement('p'); cur.className = 'step-cur';
+    cur.textContent = `Bearbeitet: ${curPage().name || PATTERN_NAMES[curPage().pattern.type]}`;
+    panel.appendChild(cur);
+  }
+  for (const key of STEPS[step].secs) {
+    const sec = SEC[key];
     const d = document.createElement('details');
     d.className = 'sec'; d.dataset.t = sec.title;
     d.open = sec.title in openState ? openState[sec.title] : !!sec.open;
     d.innerHTML = `<summary>${sec.title}</summary>`;
     const box = document.createElement('div'); box.className = 'fields';
     for (const f of sec.fields) {
-      if (f.show && !f.show(state)) continue;
+      if (f.show && !f.show(Object.assign({}, state, { pattern: curPage().pattern }))) continue;
       if (f.note) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = f.note; box.appendChild(n); continue; }
       box.appendChild(field(f));
     }
     d.appendChild(box);
     panel.appendChild(d);
   }
+  const foot = document.createElement('div'); foot.className = 'step-nav';
+  if (step > 0) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Zurück'; b.onclick = () => goStep(step - 1); foot.appendChild(b); }
+  if (step < STEPS.length - 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = `Weiter: ${STEPS[step + 1].name}`; b.onclick = () => goStep(step + 1); foot.appendChild(b); }
+  panel.appendChild(foot);
+}
+function goStep(i) {
+  step = i; buildPanel(); update();
+  const p = document.getElementById('panel'); p.scrollTop = 0;
+  if (window.matchMedia('(max-width:860px)').matches) p.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/* Baukasten: Bausteine des Blocks */
+const ADDABLE = [
+  ['cover', 'Deckblatt (Logo und Titel, Karton)'], ['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do'],
+  ['cornell', 'Cornell'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'],
+  ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Habit-Tracker'], ['bujo-future', 'Future Log'], ['blank', 'Blanko']
+];
+const PRESET_FOR = { lined: 'Klassisch liniert', grid: 'Kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', meeting: 'Meeting', 'bujo-daily': 'Bullet Journal: Tag', 'bujo-week': 'Bullet Journal: Woche', 'bujo-month': 'Bullet Journal: Monat', 'bujo-habits': 'Bullet Journal: Habit-Tracker', 'bujo-future': 'Bullet Journal: Future Log' };
+function addPage(type) {
+  const pr = PRESETS[PRESET_FOR[type]];
+  const pattern = merge(curPage().pattern, pr ? pr.v.pattern : { type });
+  pattern.type = type;
+  state.pages.push({ name: '', count: type === 'cover' ? 1 : type === 'bujo-month' || type === 'bujo-habits' ? 12 : type === 'bujo-future' ? 2 : type === 'bujo-week' ? 52 : 20, header: type !== 'cover', pattern });
+  state.pages = sanitize(state).design.pages;
+  if (type === 'cover') { const c = state.pages.pop(); state.pages.unshift(c); sel = 0; } else sel = state.pages.length - 1;
+  buildPanel(); update();
+}
+function pagesBox() {
+  const w = document.createElement('div'); w.className = 'pages-box';
+  const list = document.createElement('ol'); list.className = 'pages';
+  state.pages.forEach((pg, i) => {
+    const li = document.createElement('li'); li.className = i === sel ? 'on' : '';
+    const label = pg.name || PATTERN_NAMES[pg.pattern.type];
+    li.innerHTML = `<button type="button" class="pg-sel" title="Bearbeiten und Vorschau"><span class="pg-name"></span><span class="pg-meta"></span></button>
+      <input type="number" class="pg-count" min="1" max="500" step="1" inputmode="numeric" aria-label="Anzahl Blatt">
+      <div class="pg-act"><button type="button" data-a="up" title="Nach oben">↑</button><button type="button" data-a="down" title="Nach unten">↓</button><button type="button" data-a="del" title="Entfernen">×</button></div>`;
+    li.querySelector('.pg-name').textContent = label;
+    li.querySelector('.pg-meta').textContent = pg.pattern.type === 'cover' ? 'Titelseite' : (pg.header ? 'mit Kopf' : 'ohne Kopf');
+    const cnt = li.querySelector('.pg-count'); cnt.value = pg.count;
+    cnt.addEventListener('input', () => { const v = Math.round(+cnt.value); if (v >= 1) { pg.count = Math.min(500, v); update(); const t = document.querySelector('.pages-total'); if (t) t.textContent = totalText(); } });
+    li.querySelector('.pg-sel').onclick = () => { sel = i; side = 'front'; syncSideButtons(); buildPanel(); update(); };
+    li.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'del') { if (state.pages.length === 1) { toast('Ein Baustein muss bleiben.'); return; } state.pages.splice(i, 1); sel = Math.min(sel, state.pages.length - 1); }
+      if (a === 'up' && i > 0) { [state.pages[i - 1], state.pages[i]] = [state.pages[i], state.pages[i - 1]]; sel = i - 1; }
+      if (a === 'down' && i < state.pages.length - 1) { [state.pages[i + 1], state.pages[i]] = [state.pages[i], state.pages[i + 1]]; sel = i + 1; }
+      buildPanel(); update();
+    });
+    list.appendChild(li);
+  });
+  w.appendChild(list);
+  const tot = document.createElement('p'); tot.className = 'pages-total'; tot.textContent = totalText(); w.appendChild(tot);
+  const add = document.createElement('label'); add.className = 'f full';
+  add.innerHTML = '<span>Baustein hinzufügen</span>';
+  const sel2 = document.createElement('select');
+  sel2.innerHTML = '<option value="">Vorlage wählen …</option>' + ADDABLE.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  sel2.onchange = () => { if (sel2.value) addPage(sel2.value); };
+  add.appendChild(sel2); w.appendChild(add);
+  const opt = document.createElement('label'); opt.className = 'f cb full';
+  opt.innerHTML = '<input type="checkbox"><span>Kopfzeile auf diesem Baustein</span>';
+  const cb = opt.querySelector('input'); cb.checked = curPage().header; cb.disabled = curPage().pattern.type === 'cover';
+  cb.onchange = () => { curPage().header = cb.checked; buildPanel(); update(); };
+  w.appendChild(opt);
+  const nm = document.createElement('label'); nm.className = 'f full';
+  nm.innerHTML = '<span>Eigener Name des Bausteins (optional)</span><input type="text" maxlength="40">';
+  const ni = nm.querySelector('input'); ni.value = curPage().name || ''; ni.placeholder = PATTERN_NAMES[curPage().pattern.type];
+  ni.oninput = () => { curPage().name = ni.value.slice(0, 40); const n = document.querySelector('.pages li.on .pg-name'); if (n) n.textContent = ni.value || PATTERN_NAMES[curPage().pattern.type]; save(); };
+  w.appendChild(nm);
+  return w;
+}
+const totalText = () => `${blockSheets()} Blatt pro Block${state.back.on ? ', beidseitig' : ''}. Tipp: Atoma-Ringe in A5 fassen je nach Größe etwa 60 bis 180 Blatt.`;
+function syncSideButtons() { document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.side === side)); }
+
+function summaryBox() {
+  const w = document.createElement('div'); w.className = 'summary-box';
+  const { W, H } = pageSize(state);
+  w.innerHTML = `<ul class="sum">
+      <li><span>Format</span><b>${state.format === 'custom' ? `${W} × ${H} mm` : state.format} ${state.orientation === 'landscape' ? 'quer' : 'hoch'}, Lochung ${state.binding === 'top' ? 'oben' : 'links'}</b></li>
+      <li><span>Blätter pro Block</span><b>${blockSheets()}${state.back.on ? ', beidseitig' : ''}</b></li>
+      <li><span>Aufbau</span><b>${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}</b></li>
+    </ul>
+    <div class="sum-actions">
+      <button type="button" class="primary" data-x="pdf">PDF für Druckerei (alle Blätter)</button>
+      <button type="button" data-x="home">PDF zum Selbstdrucken (A4-Bögen)</button>
+      <button type="button" data-x="share">Design-Link kopieren</button>
+      <button type="button" data-x="json">Design herunterladen (.json)</button>
+    </div>
+    <p class="mini">Der Design-Link enthält Marke, Format und alle Bausteine, aber kein hochgeladenes Logo. Für Logos die .json-Datei mitschicken.</p>`;
+  w.querySelector('[data-x="pdf"]').onclick = () => guard(exportPrintPdf);
+  w.querySelector('[data-x="home"]').onclick = () => guard(exportHomePdf);
+  w.querySelector('[data-x="share"]').onclick = () => guard(shareLink);
+  w.querySelector('[data-x="json"]').onclick = exportJson;
+  return w;
 }
 
 function field(f) {
   if (f.type === 'brand') return brandBox();
+  if (f.type === 'order') return orderBox();
+  if (f.type === 'pages') return pagesBox();
+  if (f.type === 'summary') return summaryBox();
   if (f.type === 'logo') {
     const w = document.createElement('div'); w.className = 'logo-box';
     if (state.logo) { const img = document.createElement('img'); img.src = state.logo.src; img.alt = 'Logo'; w.appendChild(img); }
@@ -453,15 +657,16 @@ function field(f) {
   if (f.type === 'preset') {
     const w = document.createElement('label'); w.className = 'f full';
     w.innerHTML = `<span>${f.l}</span>`;
-    const sel = document.createElement('select');
-    sel.innerHTML = '<option value="">Vorlage wählen …</option>' + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${k}: ${p.d}</option>`).join('');
-    sel.onchange = () => {
-      if (!sel.value) return;
-      state = sanitize(merge(state, PRESETS[sel.value].v)).design;
+    const ps = document.createElement('select');
+    ps.innerHTML = '<option value="">Vorlage wählen …</option>' + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${k}: ${p.d}</option>`).join('');
+    ps.onchange = () => {
+      if (!ps.value) return;
+      const pg = curPage();
+      pg.pattern = Object.assign({}, pg.pattern, PRESETS[ps.value].v.pattern || {});
       buildPanel(); update();
-      toast(`Vorlage „${sel.value}“ übernommen. Texte und Logo bleiben.`);
+      toast(`Lineatur „${ps.value}“ für diesen Baustein übernommen.`);
     };
-    w.appendChild(sel);
+    w.appendChild(ps);
     return w;
   }
   const w = document.createElement('label');
@@ -484,6 +689,7 @@ function field(f) {
     if (f.type === 'number') { val = parseFloat(String(val).replace(',', '.')); if (isNaN(val)) return; }
     set(f.k, val);
     if (f.type === 'number' || f.type === 'color') { const s = sanitize(state).design; state = Object.assign(s, { logo: state.logo }); }
+    if (f.k === 'back.on' || f.k === 'format') { /* Seitenzahl im Preis ändert sich */ }
     if (structural) buildPanel();
     update();
   });
@@ -496,10 +702,29 @@ function field(f) {
 function update() {
   const showHoles = document.getElementById('ov-holes').checked;
   const showBleed = document.getElementById('ov-bleed').checked;
-  const { svg, sc } = renderSvg(state, side, { bleed: showBleed, guides: true, holes: showHoles, measure });
+  sel = Math.min(sel, state.pages.length - 1);
+  const { svg, sc } = renderSvg(pageDesign(state, sel), side, { bleed: showBleed, guides: true, holes: showHoles, measure });
   document.getElementById('preview').innerHTML = svg;
-  document.getElementById('info').textContent = `${sc.W} × ${sc.H} mm · ${holeCount(state)} Löcher`;
+  const pg = curPage();
+  document.getElementById('info').textContent = `${sc.W} × ${sc.H} mm · ${holeCount(state)} Löcher · ${state.pages.length > 1 ? `Baustein ${sel + 1}/${state.pages.length}: ${pg.name || PATTERN_NAMES[pg.pattern.type]} · ` : ''}${blockSheets()} Blatt`;
+  renderStrip();
   save();
+}
+
+/* Leiste mit allen Bausteinen unter der Vorschau */
+function renderStrip() {
+  const el = document.getElementById('strip');
+  if (!el) return;
+  el.innerHTML = '';
+  if (state.pages.length < 2 && step !== 2) { el.hidden = true; return; }
+  el.hidden = false;
+  state.pages.forEach((pg, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'thumb' + (i === sel ? ' on' : '');
+    b.title = `${pg.count} × ${pg.name || PATTERN_NAMES[pg.pattern.type]}`;
+    b.innerHTML = renderSvg(pageDesign(state, i), 'front', { measure }).svg + `<span>${pg.count}×</span>`;
+    b.onclick = () => { sel = i; side = 'front'; syncSideButtons(); buildPanel(); update(); };
+    el.appendChild(b);
+  });
 }
 
 let toastTimer;
@@ -521,7 +746,7 @@ async function loadFromHash() {
   try {
     if (p.get('d')) {
       const { design } = await decodeShare(p.get('d'));
-      state = design;
+      state = design; sel = 0; step = 3;
       buildPanel(); update();
       toast('Design aus dem Link geladen.');
     }
@@ -541,7 +766,7 @@ $('btn-save').onclick = exportJson;
 $('file-import').onchange = e => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; };
 $('btn-reset').onclick = () => {
   if (!confirm('Alle Einstellungen und das Logo in diesem Browser löschen?')) return;
-  localStorage.removeItem(STORE_KEY); state = clone(DEFAULTS); brand = null; buildPanel(); update();
+  localStorage.removeItem(STORE_KEY); state = sanitize(DEFAULTS).design; brand = null; sel = 0; step = 0; buildPanel(); update();
 };
 document.querySelectorAll('.menu-body button').forEach(b => b.addEventListener('click', () => { b.closest('details').open = false; }));
 document.addEventListener('click', e => { const m = document.querySelector('.menu'); if (m.open && !m.contains(e.target)) m.open = false; });

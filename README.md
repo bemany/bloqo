@@ -8,6 +8,9 @@ Eigene Notizblätter für das [Atoma](https://www.atoma.be) Ringsystem gestalten
 
 ## Was die App kann
 
+- **Ablauf in vier Schritten:** Marke, Format, Inhalt, Fertig
+- **Block aus Bausteinen:** z. B. 1 Deckblatt, 12 Monatsseiten, 40 Tagesseiten; jede Lineatur mit eigener Anzahl, Reihenfolge frei
+- **Druck und Lochung auf Anfrage:** Preisrechner mit Papierwahl und Mengenrabatt (`public/pricing.js`), Anfrage mit Design-Link
 - **Marke von Website:** Adresse eintragen, die App liest Logo, Farben und Schriften aus
 - **Formate:** A4, A5, A6, A7 oder eigenes Maß, Hoch- oder Querformat
 - **Lochung:** links oder oben; die Rückseite wird gespiegelt, damit die Löcher dort rechts liegen
@@ -33,7 +36,8 @@ Eigene Notizblätter für das [Atoma](https://www.atoma.be) Ringsystem gestalten
 | `get_design_options` | alle Felder mit Standardwerten und erlaubten Werten |
 | `extract_brand` | Logo-Kandidaten, Farben und Schriften einer Website |
 | `create_design` | geprüftes Design aus Vorlage und Änderungen, mit Link zur App und JSON |
-| `render_preview` | Vorder- oder Rückseite als SVG |
+| `price_quote` | Richtpreis für Druck und Lochung auf Anfrage |
+| `render_preview` | Vorder- oder Rückseite eines Bausteins als SVG |
 
 Claude Code: `claude mcp add --transport http atoma https://atoma.bemany.tech/mcp`
 Claude (Web, App): Einstellungen, Konnektoren, eigenen Konnektor mit dieser Adresse hinzufügen.
@@ -66,6 +70,7 @@ Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt. Für die Funct
 | `public/index.html`, `public/landing.css` | Landingpage |
 | `public/app/index.html`, `public/app.js`, `public/app.css` | Designer |
 | `public/engine.js` | Layout-Kern (Formate, Vorlagen, Prüfung, Szene, SVG, Teilen-Link), genutzt von App und MCP |
+| `public/pricing.js`, `public/landing.js` | Preisrechner und Preistabelle (alle Annahmen zentral anpassbar) |
 | `public/pdf.js` | kleiner PDF-Schreiber ohne Abhängigkeiten |
 | `public/_headers` | Sicherheits-Header |
 | `functions/mcp.js` | MCP-Server |

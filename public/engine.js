@@ -45,7 +45,7 @@ export const ENUMS = {
   format: ['A4', 'A5', 'A6', 'A7', 'custom'],
   orientation: ['portrait', 'landscape'],
   binding: ['left', 'top'],
-  'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'blank'],
+  'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
   'header.font': ['sans', 'serif', 'mono'],
   'header.align': ['left', 'center', 'right'],
   'header.logoPos': ['left', 'right'],
@@ -92,7 +92,7 @@ export function sanitize(input, base) {
   for (const [p, allowed] of Object.entries(ENUMS)) {
     const v = getP(d, p);
     if (allowed.includes(v)) setP(out, p, v);
-    else { if (!allowed.includes(getP(out, p))) setP(out, p, getP(DEFAULTS, p)); }
+    else if (!allowed.includes(getP(out, p))) setP(out, p, getP(DEFAULTS, p));
     if (!allowed.includes(v) && v !== getP(B, p)) warnings.push(`${p}: "${v}" ist nicht erlaubt (${allowed.join(', ')}), Standard verwendet`);
   }
   for (const [p, [lo, hi]] of Object.entries(NUMS)) {
@@ -112,6 +112,10 @@ export function sanitize(input, base) {
     else { setP(out, p, getP(DEFAULTS, p)); warnings.push(`${p}: "${v}" ist keine Farbe im Format #rrggbb, Standard verwendet`); }
   }
   for (const p of BOOLS) setP(out, p, !!getP(d, p));
+  // Block aus Bausteinen: jede Seite mit eigener Lineatur und Anzahl
+  const srcPages = Array.isArray(input && input.pages) ? input.pages.slice(0, 12) : [];
+  out.pages = srcPages.map(pg => sanitizePage(pg, out.pattern, warnings)).filter(Boolean);
+  if (!out.pages.length) out.pages = [{ name: '', count: 50, header: true, pattern: clone(out.pattern) }];
   out.logo = null;
   const lg = d.logo;
   if (lg && typeof lg.src === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(lg.src) && lg.src.length < 12e6 && +lg.w > 0 && +lg.h > 0) {
@@ -119,6 +123,32 @@ export function sanitize(input, base) {
   } else if (lg) warnings.push('logo: ungültig, entfernt');
   return { design: out, warnings };
 }
+
+const PAT_NUMS = { spacing: [2, 30], weight: [0.05, 2], dot: [0.1, 3], marginPos: [0, 100] };
+function sanitizePage(pg, basePattern, warnings) {
+  if (!pg || typeof pg !== 'object') return null;
+  const pat = merge(basePattern, pg.pattern || {});
+  const o = { name: String(pg.name || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 40), count: Math.round(Math.min(500, Math.max(1, Number(pg.count) || 1))), header: pg.header !== false, pattern: {} };
+  o.pattern.type = ENUMS['pattern.type'].includes(pat.type) ? pat.type : (warnings.push(`pages: Muster "${pat.type}" unbekannt`), 'lined');
+  for (const [k, [lo, hi]] of Object.entries(PAT_NUMS)) { const v = Number(pat[k]); o.pattern[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DEFAULTS.pattern[k]; }
+  for (const k of ['color', 'marginColor']) o.pattern[k] = /^#[0-9a-fA-F]{6}$/.test(String(pat[k])) ? String(pat[k]).toLowerCase() : DEFAULTS.pattern[k];
+  o.pattern.marginLine = !!pat.marginLine;
+  return o;
+}
+
+/* Design für einen Baustein: gemeinsame Marke, eigene Lineatur */
+export function pageDesign(st, i) {
+  const pg = st.pages && st.pages[i];
+  if (!pg) return st;
+  return Object.assign({}, st, { pattern: pg.pattern, header: Object.assign({}, st.header, { on: st.header.on && pg.header }) });
+}
+/* Reihenfolge aller Blätter eines Blocks als Liste von Baustein-Indizes */
+export function sheetList(st) {
+  const out = [];
+  (st.pages || []).forEach((pg, i) => { for (let k = 0; k < pg.count; k++) out.push(i); });
+  return out;
+}
+export const PATTERN_NAMES = { lined: 'Liniert', grid: 'Kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', meeting: 'Besprechung', 'bujo-daily': 'Bullet Journal: Tag', 'bujo-week': 'Bullet Journal: Woche', 'bujo-month': 'Bullet Journal: Monat', 'bujo-habits': 'Habit-Tracker', 'bujo-future': 'Future Log', cover: 'Deckblatt', blank: 'Blanko' };
 
 /* ---------- Geometrie ---------- */
 export function pageSize(st) {
@@ -202,7 +232,25 @@ export function buildScene(st, s, bleed, measure) {
 
   const h = st.header;
   let top = y0;
-  if (s === 'front' && h.on) {
+  const isCover = p.type === 'cover';
+  if (isCover && s === 'front') {
+    const midY = y0 + (y1 - y0) * 0.4;
+    if (st.logo && st.logo.src) {
+      let lw2 = cw * 0.55, lh2 = lw2 * st.logo.h / st.logo.w;
+      if (lh2 > (y1 - y0) * 0.3) { lh2 = (y1 - y0) * 0.3; lw2 = lh2 * st.logo.w / st.logo.h; }
+      out.push({ t: 'image', key: 'logo', src: st.logo.src, x: x0 + (cw - lw2) / 2, y: midY - lh2, w: lw2, h: lh2 });
+    }
+    const tf = h.font + (h.bold ? '-b' : '');
+    let by = midY + 14;
+    for (const [txt, size, font] of [[h.title, +h.titleSize * 1.6, tf], [h.subtitle, +h.subSize * 1.5, h.font]]) {
+      if (!txt) continue;
+      const t2 = fitText(measure, txt, size, font, cw);
+      out.push({ t: 'text', s: t2, x: x0 + (cw - measure(t2, size, font)) / 2, y: by, size, font, c: h.color });
+      by += size * MM * 1.6;
+    }
+    out.push({ t: 'line', x1: x0 + cw * 0.4, y1: by + 2, x2: x0 + cw * 0.6, y2: by + 2, c: st.accent, w: 0.5 });
+  }
+  if (s === 'front' && h.on && !isCover) {
     const hh = +h.height;
     const tf = h.font + (h.bold ? '-b' : '');
     const sf = h.font;
@@ -506,7 +554,7 @@ export function renderSvg(st, s, opts = {}) {
     if (opts.holes) {
       const z = +st.holeZone;
       const zr = { left: [0, 0, z, H], right: [W - z, 0, z, H], top: [0, 0, W, z] }[sc.edge];
-      svg += `<rect x="${zr[0]}" y="${zr[1]}" width="${zr[2]}" height="${zr[3]}" fill="#2f80ed" fill-opacity="0.06"/>`;
+      if (opts.zoneTint !== false) svg += `<rect x="${zr[0]}" y="${zr[1]}" width="${zr[2]}" height="${zr[3]}" fill="#2f80ed" fill-opacity="0.06"/>`;
       svg += `<g fill="${opts.holeFill || '#eef0f3'}" stroke="#aab2bb" stroke-width="0.15">`;
       holePaths(st, sc).forEach(d => { svg += `<path d="${d}"/>`; });
       svg += '</g>';
