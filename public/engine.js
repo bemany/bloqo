@@ -302,21 +302,27 @@ export function buildScene(st, s, bleed, measure) {
       if (!center && dateOn && lw2 > avail) { dateBelow = true; avail = cw * 0.9; }
       if (lw2 > avail) { lw2 = avail; lh2 = lw2 * st.logo.h / st.logo.w; }
     }
-    const textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn && !dateBelow ? dateW + 4 : 0));
+    let textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn && !dateBelow ? dateW + 4 : 0));
+    // Text passt nicht neben das Logo: eigene Zeile unter dem Logo statt kürzen
+    let textBelow = false;
+    if (hasLogo && !center && h.textWithLogo && h.title && measure(h.title, +h.titleSize, h.font + (h.bold ? '-b' : '')) > textCol) {
+      textBelow = true; dateBelow = false; textCol = cw - (dateOn ? dateW + 4 : 0);
+    }
     const lines = [];
     // Logo oder Text: mit Logo kein Text, außer ausdrücklich gewünscht (Experten-Editor)
     const showText = !hasLogo || h.textWithLogo;
     if (showText && h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
     if (showText && h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
     const textH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
-    const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn && !lines.length ? 6 : 0)) + 4
-                      : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4 + (dateBelow ? 7 : 0);
+    const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn ? 7 : 0)) + 4
+             : textBelow ? lh2 + 2 + Math.max(textH, dateOn ? 6 : 0) + 4
+                         : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4 + (dateBelow ? 7 : 0);
     let tx0 = x0, tx1 = x1;
     if (hasLogo) {
-      const ly = center || dateBelow ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
+      const ly = center || dateBelow || textBelow ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
       const lx = center ? x0 + (cw - lw2) / 2 : h.logoPos === 'right' ? x1 - lw2 : x0;
       out.push({ t: 'image', key: 'logo', src: st.logo.src, x: lx, y: ly, w: lw2, h: lh2 });
-      if (!center) { if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4; }
+      if (!center && !textBelow) { if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4; }
     }
     if (dateOn) {
       const dxEnd = h.logoPos === 'right' && hasLogo ? tx1 : x1;
@@ -325,13 +331,13 @@ export function buildScene(st, s, bleed, measure) {
       out.push({ t: 'line', x1: dxEnd - 26, y1: byD + 0.6, x2: dxEnd, y2: byD + 0.6, c: lc, w: 0.2 });
       if (!center && !dateBelow) tx1 = Math.min(tx1, dxEnd - dateW - 4);
     }
-    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : y0 + ((dateBelow ? hh - 7 : hh) - 1 - textH) / 2;
+    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : textBelow ? y0 + 1 + lh2 + 2 : y0 + ((dateBelow ? hh - 7 : hh) - 1 - textH) / 2;
     for (const l of lines) {
       by += l.size * MM * 0.95;
       const w = measure(l.s, l.size, l.font);
       let x = tx0;
       if (center || h.align === 'center') x = x0 + (cw - w) / 2;
-      else if (h.align === 'right') x = tx1 - w;
+      else if (h.align === 'right' || (textBelow && h.logoPos === 'right')) x = (textBelow ? x1 - (dateOn ? dateW + 4 : 0) : tx1) - w;
       out.push({ t: 'text', s: l.s, x, y: by, size: l.size, font: l.font, c: h.color });
       by += l.size * MM * 0.2;
     }

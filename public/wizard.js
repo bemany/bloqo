@@ -184,6 +184,8 @@ async function enrichBrand(b) {
 }
 const logoRef = l => l ? (l.url || 'inline:' + brand.logos.indexOf(l)) : '';
 
+const headMode = () => state.header.useLogo === false ? 'text' : state.header.textWithLogo ? 'both' : 'logo';
+
 /* Schriftwahl: freie Website-Schriften oder Standard */
 function fontRow(F) {
   const opts = [...((brand && brand.freeFonts) || []).map(f => ({ id: f.name, label: f.name, f })), ...(!brand && state.brandFont ? [{ id: state.brandFont.family, label: state.brandFont.family, f: { name: state.brandFont.family, category: state.brandFont.category } }] : []), { id: '_std', label: 'Standard' }];
@@ -236,8 +238,8 @@ function stepLogo(c) {
     if (state.header.logoH > lmax) state.header.logoH = lmax;
     const card = html(`<div class="card"><h3>Logo</h3><div class="logos" id="logos"></div>
       <label class="row"><span>Größe</span><input type="range" id="lsize" min="5" max="${lmax}" step="0.5" value="${state.header.logoH}"><em id="lsv">${String(state.header.logoH).replace('.', ',')} mm</em></label>
-      <div class="row"><span>Im Kopf</span><div class="segs" id="lmode"><button type="button" data-v="logo" class="${state.header.useLogo !== false ? 'on' : ''}">Logo</button><button type="button" data-v="text" class="${state.header.useLogo === false ? 'on' : ''}">Text</button></div></div>
-      ${state.header.useLogo === false ? `<label class="row"><span>Text</span><input type="text" id="ttext" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>` : ''}
+      <div class="row"><span>Im Kopf</span><div class="segs" id="lmode">${[['logo', 'Logo'], ['both', 'Logo + Text'], ['text', 'Text']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      ${headMode() !== 'logo' ? `<label class="row"><span>Text</span><input type="text" id="ttext" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>` : ''}
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].map(([k, l]) => `<button type="button" data-v="${k}" class="${state.header.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
       <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div>
@@ -256,7 +258,12 @@ function stepLogo(c) {
     if (!cands.length || !brand || !brand.picked) { const cur = document.createElement('div'); cur.className = 'logo on'; cur.innerHTML = `<img alt="" src="${state.logo.src}">`; L.prepend(cur); }
     $('lsize').oninput = e => { state.header.logoH = +e.target.value; $('lsv').textContent = String(e.target.value).replace('.', ',') + ' mm'; renderShow(); save(); };
     $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
-    $('lmode').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.useLogo = b.dataset.v === 'logo'; if (!state.header.useLogo && !state.header.title) state.header.title = brand ? brand.name : 'Firmenname'; render(); });
+    $('lmode').querySelectorAll('button').forEach(b => b.onclick = () => {
+      const v = b.dataset.v;
+      state.header.useLogo = v !== 'text'; state.header.textWithLogo = v === 'both';
+      if (v !== 'logo' && !state.header.title) state.header.title = brand ? brand.name : 'Firmenname';
+      render();
+    });
     const tt = $('ttext'); if (tt) tt.oninput = e => { state.header.title = e.target.value; renderShow(); save(); };
     fontRow($('fonts'));
     const DC = $('decor');
