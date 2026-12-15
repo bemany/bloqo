@@ -7,6 +7,15 @@ export function loadFont(family, weight = 400) {
     .then(r => r.ok ? r.arrayBuffer() : null).then(b => b ? window.opentype.parse(b) : null).catch(() => null));
   return cache.get(key);
 }
+/* Vorschau im UI: Schrift als FontFace registrieren (kein CSS nötig, CSP-tauglich) */
+const faces = new Map();
+export function previewFace(family) {
+  if (!faces.has(family)) faces.set(family, fetch(`/api/font?family=${encodeURIComponent(family)}&weight=400`)
+    .then(r => r.ok && /font|octet/.test(r.headers.get('content-type') || '') ? r.arrayBuffer() : null)
+    .then(b => { if (!b) return null; const f = new FontFace('bq-' + family, b); document.fonts.add(f); return f.load(); })
+    .catch(() => null));
+  return faces.get(family);
+}
 let fonts = { family: null, regular: null, bold: null };
 /* Schriften des Designs laden; liefert true, wenn die Schrift verfügbar ist */
 export async function ensureFonts(st) {

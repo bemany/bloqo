@@ -2,7 +2,7 @@
    Speichert wie der Editor nur im Browser (gleicher Schlüssel), Teilen per Link. */
 import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES, STANDARD_SHEETS, scaleBlock, logoMaxH, patternFor } from './engine.js';
 import { PAPERS, quote, eur } from './pricing.js';
-import { ensureFonts, measureWith, textPath, fontReady, loadFont } from './fontkit.js';
+import { ensureFonts, measureWith, textPath, fontReady, loadFont, previewFace } from './fontkit.js';
 import { printPdf, homePdf } from './exporter.js';
 import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite, prepareGraphic, tint } from './brandkit.js';
 
@@ -223,29 +223,41 @@ const MORE_FONTS = [
   { name: 'Roboto Slab', category: 'serif' }, { name: 'Caveat', category: 'handwriting' }
 ];
 function fontRow(F) {
-  const site = ((brand && brand.freeFonts) || []).map(f => ({ id: f.name, label: f.name, f }));
+  const site = ((brand && brand.freeFonts) || []).map(f => ({ name: f.name, category: f.category, site: true }));
   const cur = state.header.font === 'brand' && state.brandFont ? state.brandFont.family : '_std';
+  const all = [...site, { name: '_std' }, ...MORE_FONTS.filter(f => !site.some(o => o.name === f.name))];
+  if (cur !== '_std' && !all.some(f => f.name === cur)) all.splice(site.length, 0, { name: cur, category: state.brandFont.category });
+  const label = n => n === '_std' ? 'Standard' : n;
   const pickFont = async f => {
-    if (!f) { state.header.font = 'sans'; render(); return; }
+    if (f.name === '_std') { state.header.font = 'sans'; render(); return; }
     const prev = { brandFont: state.brandFont, font: state.header.font };
     state.brandFont = { family: f.name, category: f.category };
-    if (!(await ensureFonts(state))) { Object.assign(state, { brandFont: prev.brandFont }); state.header.font = prev.font; await ensureFonts(state); toast(`Die Schrift ${f.name} ließ sich gerade nicht laden.`); render(); return; }
+    if (!(await ensureFonts(state))) { state.brandFont = prev.brandFont; state.header.font = prev.font; await ensureFonts(state); toast(`Die Schrift ${f.name} ließ sich gerade nicht laden.`); render(); return; }
     state.header.font = 'brand'; render();
   };
-  [...site, { id: '_std', label: 'Standard' }].forEach(o => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = o.id === cur ? 'on' : ''; b.textContent = o.label;
-    if (o.f) b.title = 'Schrift von eurer Website';
-    b.onclick = () => pickFont(o.f);
-    F.appendChild(b);
+  // Auswahlknopf zeigt die aktuelle Schrift in sich selbst, das Feld darunter alle Schriften als Vorschau
+  F.className = 'fontpick pickwrap';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'fontbtn';
+  btn.innerHTML = `<span class="fp-name">${esc(label(cur))}</span><span class="fp-tag">${site.some(o => o.name === cur) ? 'von eurer Website' : 'ändern'}</span>`;
+  const pop = document.createElement('div'); pop.className = 'pop fontpop'; pop.hidden = true;
+  const sample = esc((state.header.title || 'Notizen').slice(0, 22));
+  pop.innerHTML = `<p class="ptitle">Schrift für Titel und Kopf</p><div class="fontlist">${all.map(f => `<button type="button" data-n="${esc(f.name)}" class="${f.name === cur ? 'on' : ''}"><span class="fl-sample">${sample}</span><span class="fl-name">${esc(label(f.name))}${f.site ? ' · Website' : ''}</span></button>`).join('')}</div>`;
+  const setFace = (el, n) => { el.style.fontFamily = n === '_std' ? 'Helvetica, Arial, sans-serif' : `'bq-${n}', system-ui`; };
+  setFace(btn.querySelector('.fp-name'), cur);
+  if (cur !== '_std') previewFace(cur);
+  pop.querySelectorAll('.fontlist button').forEach(b => {
+    const n = b.dataset.n; setFace(b.querySelector('.fl-sample'), n);
+    b.onclick = () => { pop.hidden = true; pickFont(all.find(f => f.name === n)); };
   });
-  // Weitere Schriften als Auswahlliste, damit die Zeile kurz bleibt
-  const more = MORE_FONTS.filter(f => !site.some(o => o.id === f.name));
-  if (cur !== '_std' && !site.some(o => o.id === cur) && !more.some(f => f.name === cur)) more.unshift({ name: cur, category: state.brandFont.category });
-  const sel = document.createElement('select'); sel.className = 'morefonts' + (more.some(f => f.name === cur) ? ' on' : '');
-  sel.setAttribute('aria-label', 'Weitere Schriften');
-  sel.innerHTML = `<option value="">Weitere …</option>` + more.map(f => `<option value="${esc(f.name)}" ${f.name === cur ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
-  sel.onchange = () => { const f = more.find(x => x.name === sel.value); if (f) pickFont(f); };
-  F.appendChild(sel);
+  btn.onclick = e => {
+    e.stopPropagation(); document.querySelectorAll('.pop').forEach(o => { if (o !== pop) o.hidden = true; });
+    pop.hidden = !pop.hidden;
+    const t = (state.header.title || 'Notizen').slice(0, 22);
+    pop.querySelectorAll('.fl-sample').forEach(el => { el.textContent = t; });
+    if (!pop.hidden) all.forEach(f => { if (f.name !== '_std') previewFace(f.name); });
+  };
+  pop.onclick = e => e.stopPropagation();
+  F.append(btn, pop);
 }
 
 /* Schritt 1: Logo */
@@ -290,7 +302,7 @@ function stepLogo(c) {
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].map(([k, l]) => `<button type="button" data-v="${k}" class="${state.header.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="row"><span>Datum</span><div class="segs" id="dpos"></div></div>
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
-      <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div>
+      <div class="row"><span>Schrift</span><div id="fonts"></div></div>
       ${brand && brand.decor && brand.decor.length ? `<div class="row top"><span>Grafik</span><div class="decor" id="decor"></div></div>` : ''}</div>`);
     c.append(card);
     const L = $('logos');
@@ -338,7 +350,7 @@ function stepLogo(c) {
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte']].map(([k, l]) => `<button type="button" data-v="${k}" class="${(state.header.logoPos === 'center' ? 'center' : 'left') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="row"><span>Datum</span><div class="segs" id="dpos"></div></div>
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
-      <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div></div>`));
+      <div class="row"><span>Schrift</span><div id="fonts"></div></div></div>`));
     $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
     dateRow($('dpos'));
     $('title').oninput = e => { state.header.title = e.target.value; renderShow(); save(); };
