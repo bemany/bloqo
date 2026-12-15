@@ -92,6 +92,10 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
 .ro{padding:9px 0; font-size:15px}
 
 /* Druck auf Anfrage */
+.ask-form{display:flex; flex-direction:column; gap:10px; margin-top:12px}
+.ask-form textarea{font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; resize:vertical}
+.ask-form input{font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; min-height:36px}
+.hp{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden}
 .order-box{grid-column:1/-1}
 .order-fields{padding:10px 0 0 !important}
 .quote{margin-top:12px; background:#f6f7f9; border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; font-size:13px}
@@ -152,6 +156,7 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
   aside{height:auto; position:static; border-right:0; overflow:visible}
   .f input[type=text],.f input[type=number],.f select,.brand-row input{font-size:16px; min-height:42px}
   .f input[type=color]{height:42px}
+  .ask-form input,.ask-form textarea,.pg-count{font-size:16px}
   .sec>summary{padding:14px 16px}
   .foot{font-size:11px}
 }

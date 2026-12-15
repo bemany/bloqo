@@ -1,6 +1,6 @@
 /* Atoma Notizblatt Designer: Oberfläche und Exporte.
    Zwischenstand im localStorage dieses Browsers, Sicherung per JSON, Teilen per Link (#d=...). */
-import { PAPERS, quote, eur, TIERS, ORDER_EMAIL, MIN_ORDER_SHEETS } from './pricing.js';
+import { PAPERS, quote, eur, TIERS, MIN_ORDER_SHEETS } from './pricing.js';
 import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES } from './engine.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
@@ -372,7 +372,7 @@ function orderBox() {
         <p class="mini">Mengenrabatt: Der Aufschlag sinkt von ${Math.round(TIERS[0].markup * 100)} % auf ${Math.round(TIERS[TIERS.length - 1].markup * 100)} % ${TIERS[TIERS.length - 1].label.replace('ab ', 'ab ')}. Mindestens ${MIN_ORDER_SHEETS} Blatt. Kleinunternehmer, keine Umsatzsteuer.</p>
       </details>
     </div>
-    <button type="button" class="primary wide" data-act="ask">Druck anfragen</button>`;
+    <button type="button" class="${askOpen ? '' : 'primary '}wide" data-act="ask">${askOpen ? 'Abbrechen' : 'Druck anfragen'}</button>`;
   w.querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
     const k = el.dataset.k;
     let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : Math.round(parseFloat(el.value));
@@ -384,18 +384,43 @@ function orderBox() {
     if (focus) { const el2 = document.querySelector(`.order-box [data-k="${focus}"]`); if (el2) { el2.focus(); if (el2.setSelectionRange && el2.type === 'text') el2.setSelectionRange(99, 99); } }
   }));
   w.querySelector('[data-act="ask"]').onclick = () => guard(askPrint);
+  if (askOpen) w.appendChild(askForm());
   return w;
 }
-async function askPrint() {
+let askOpen = false;
+async function requestText() {
   const q = orderQuote();
   const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-  const text = `Hallo,\n\nich möchte Notizblätter drucken und lochen lassen:\n\n- Design: ${state.name}\n- Format: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\n- Papier: ${q.paper}\n- Menge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\n- Aufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\n- Versand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\n- Richtpreis laut Rechner: ${eur(q.total)}\n\nDesign-Link: ${link}\n${state.logo ? '(Das Logo schicke ich als Datei mit.)\n' : ''}\nName:\nAdresse:\nWunschtermin:\n`;
-  if (ORDER_EMAIL) {
-    location.href = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent('Druckanfrage Notizblätter: ' + state.name)}&body=${encodeURIComponent(text)}`;
-  } else {
-    try { await navigator.clipboard.writeText(text); toast('Anfrage kopiert. Bitte per Mail oder Nachricht schicken.'); }
-    catch (e) { prompt('Anfrage zum Kopieren:', text); }
-  }
+  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: hochgeladen, bitte als Datei nachreichen' : ''}`;
+  return { link, summary };
+}
+async function askPrint() { askOpen = !askOpen; buildPanel(); if (askOpen) { const f = document.querySelector('.ask-form input[name="name"]'); if (f) f.focus(); } }
+function askForm() {
+  const f = document.createElement('form'); f.className = 'ask-form';
+  f.innerHTML = `<label class="f"><span>Name</span><input name="name" type="text" autocomplete="name" maxlength="100" required></label>
+    <label class="f"><span>E-Mail für die Antwort</span><input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+    <label class="f"><span>Nachricht (optional, z. B. Wunschtermin)</span><textarea name="note" rows="3" maxlength="2000"></textarea></label>
+    <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <button type="submit" class="primary wide">Anfrage senden</button>
+    <p class="mini">Deine Angaben gehen nur per Mail an mich und werden nirgends gespeichert. Das Logo bitte nach meiner Antwort als Datei schicken.</p>`;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sende …';
+    const { link, summary } = await requestText();
+    const data = Object.fromEntries(new FormData(f).entries());
+    try {
+      const res = await fetch('/api/anfrage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, link, summary }) });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.ok) { askOpen = false; buildPanel(); toast('Danke! Die Anfrage ist raus, ich melde mich per Mail.'); return; }
+      if (res.status === 503 || res.status === 404) {
+        const text = `Hallo,\n\nich möchte Notizblätter drucken und lochen lassen.\n\n${summary}\n\nDesign-Link: ${link}\n\nName: ${data.name}\nE-Mail: ${data.email}\n${data.note || ''}`;
+        try { await navigator.clipboard.writeText(text); toast('Das Senden ist noch nicht eingerichtet. Die Anfrage ist kopiert, bitte per Mail schicken.'); }
+        catch (e2) { prompt('Anfrage zum Kopieren:', text); }
+      } else toast(out.error || 'Senden fehlgeschlagen.');
+    } catch (err) { toast('Senden fehlgeschlagen: ' + err.message); }
+    btn.disabled = false; btn.textContent = 'Anfrage senden';
+  };
+  return f;
 }
 
 /* ---------- Bedienfeld ---------- */

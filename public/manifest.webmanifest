@@ -1,7 +1,7 @@
 {
-  "name": "Atoma Notizblatt Designer",
-  "short_name": "Notizblatt",
-  "description": "Notizblätter für das Atoma Ringsystem gestalten und als PDF drucken.",
+  "name": "Discblatt",
+  "short_name": "Discblatt",
+  "description": "Notizblätter mit Logo gestalten, passend für Atoma-Ringbücher, und als PDF drucken.",
   "lang": "de",
   "start_url": "/app/",
   "scope": "/",

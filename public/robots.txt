@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://atoma.bemany.tech/sitemap.xml
+Sitemap: https://discblatt.bemany.tech/sitemap.xml

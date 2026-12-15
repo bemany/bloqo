@@ -2,8 +2,6 @@
    Alle Werte sind Annahmen und hier zentral anpassbar. Preise in Euro, brutto gleich netto
    (Kleinunternehmer nach § 19 UStG, keine Umsatzsteuer ausgewiesen). */
 
-export const ORDER_EMAIL = ''; // Adresse für Anfragen; leer = Anfrage wird in die Zwischenablage kopiert
-
 export const PAPERS = {
   office80:  { name: 'Standard 80 g/m²', desc: 'Glattes Kopierpapier, weiß', gsm: 80, eurPerA4: 0.012, perPunch: 6 },
   premium100:{ name: 'Premium 100 g/m²', desc: 'Satiniert, hochweiß, Füller-tauglich', gsm: 100, eurPerA4: 0.035, perPunch: 5 },

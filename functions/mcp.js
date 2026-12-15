@@ -5,7 +5,7 @@ import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, page
 import { PAPERS, quote, TIERS } from '../public/pricing.js';
 import { extractBrand, resolveLogos, fetchImage, BrandError } from '../lib/brand.js';
 
-const SERVER = { name: 'atoma-notizblatt', title: 'Atoma Notizblatt Designer', version: '1.0.0' };
+const SERVER = { name: 'discblatt', title: 'Discblatt Notizblatt Designer', version: '1.0.0' };
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -14,7 +14,7 @@ const CORS = {
   'Access-Control-Expose-Headers': 'Mcp-Session-Id'
 };
 
-const INSTRUCTIONS = `Gestaltet Notizblätter für das Atoma Ringsystem (Firmengeschenke). Nichts wird gespeichert.
+const INSTRUCTIONS = `Gestaltet Notizblätter für Discbound-Ringbücher, passend für Atoma (Firmengeschenke). Nichts wird gespeichert.
 Ablauf: Optional extract_brand mit der Website der Firma, dann create_design mit Vorlage, Texten, Farben und logo_url.
 create_design liefert einen Link zur Web-App, dort öffnet sich das Design und lässt sich als druckfertiges PDF exportieren.
 render_preview zeigt eine Seite als SVG. Die Löcher werden nie gedruckt, gelocht wird mit dem Atoma Locher.`;
