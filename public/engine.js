@@ -275,24 +275,26 @@ export function buildScene(st, s, bleed, measure) {
     const sf = h.font;
     const hasLogo = st.logo && st.logo.src;
     const center = h.logoPos === 'center';
-    let lw2 = 0, lh2 = 0;
-    if (hasLogo) {
-      lh2 = +h.logoH || 12; lw2 = lh2 * st.logo.w / st.logo.h;
-      const maxLW = cw * (center ? 0.8 : 0.6);
-      if (lw2 > maxLW) { lw2 = maxLW; lh2 = lw2 * st.logo.h / st.logo.w; }
-    }
     const dateOn = !!h.dateLabel && h.align !== 'right';
     const ds = 7, lab = (h.dateLabel || '') + ':', dateW = dateOn ? measure(lab, ds, 'sans') + 2 + 26 : 0;
-    const textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn ? dateW + 4 : 0));
+    // Logo in gewünschter Höhe; passt es nicht neben das Datumsfeld, rutscht das Datum in eine eigene Zeile
+    let lw2 = 0, lh2 = 0, dateBelow = false;
+    if (hasLogo) {
+      lh2 = +h.logoH || 12; lw2 = lh2 * st.logo.w / st.logo.h;
+      let avail = center ? cw * 0.9 : cw - (dateOn ? dateW + 4 : 0);
+      if (!center && dateOn && lw2 > avail) { dateBelow = true; avail = cw * 0.9; }
+      if (lw2 > avail) { lw2 = avail; lh2 = lw2 * st.logo.h / st.logo.w; }
+    }
+    const textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn && !dateBelow ? dateW + 4 : 0));
     const lines = [];
     if (h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
     if (h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
     const textH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
     const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn && !lines.length ? 6 : 0)) + 4
-                      : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4;
+                      : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4 + (dateBelow ? 7 : 0);
     let tx0 = x0, tx1 = x1;
     if (hasLogo) {
-      const ly = center ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
+      const ly = center || dateBelow ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
       const lx = center ? x0 + (cw - lw2) / 2 : h.logoPos === 'right' ? x1 - lw2 : x0;
       out.push({ t: 'image', key: 'logo', src: st.logo.src, x: lx, y: ly, w: lw2, h: lh2 });
       if (!center) { if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4; }
@@ -302,9 +304,9 @@ export function buildScene(st, s, bleed, measure) {
       const byD = y0 + hh - 2.5;
       out.push({ t: 'text', s: lab, x: dxEnd - dateW, y: byD, size: ds, font: 'sans', c: h.color });
       out.push({ t: 'line', x1: dxEnd - 26, y1: byD + 0.6, x2: dxEnd, y2: byD + 0.6, c: lc, w: 0.2 });
-      if (!center) tx1 = Math.min(tx1, dxEnd - dateW - 4);
+      if (!center && !dateBelow) tx1 = Math.min(tx1, dxEnd - dateW - 4);
     }
-    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : y0 + (hh - 1 - textH) / 2;
+    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : y0 + ((dateBelow ? hh - 7 : hh) - 1 - textH) / 2;
     for (const l of lines) {
       by += l.size * MM * 0.95;
       const w = measure(l.s, l.size, l.font);
@@ -653,15 +655,15 @@ const RING = { bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true } 
 /* Standardumfang wie bei Atoma-Notizbüchern: A4 und A5 mit 144 Seiten (72 Blatt), A6 mit 120 Seiten (60 Blatt) */
 export const STANDARD_SHEETS = { A4: 72, A5: 72, A6: 60, A7: 50, DL: 60, Q100: 50, custom: 72 };
 export const RECIPES = [
-  { id: 'notizblock', name: 'Notizbuch', desc: 'Liniert und kariert, das Allround-Buch fürs Büro', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'lined'), pg(24, 'grid')] },
-  { id: 'meeting', name: 'Meeting-Buch', desc: 'Besprechungsseiten mit Thema, Teilnehmern und nächsten Schritten, dazu freie Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'meeting'), pg(24, 'lined')] },
-  { id: 'projekt', name: 'Projektbuch', desc: 'Meilensteine, To-do-Listen und Punktraster für Skizzen', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(23, 'todo'), pg(46, 'dots')] },
-  { id: 'todo', name: 'To-do-Block', desc: 'A6 für den Schreibtisch: Aufgaben mit Kästchen und Platz für Notizen', set: { format: 'A6', ...RING, header: { dateLabel: '', rule: true } }, pages: [pg(40, 'todo'), pg(20, 'lined')] },
-  { id: 'ideen', name: 'Ideenbuch', desc: 'Punktraster für Skizzen und Mindmaps, mit Deckblatt', set: { format: 'A5', ...RING, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(71, 'dots')] },
-  { id: 'bujo', name: 'Bullet Journal', desc: 'Future Log, 12 Monate, Habit-Tracker und Tagesseiten mit Legende', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(45, 'bujo-daily')] },
-  { id: 'woche', name: 'Jahresplaner', desc: '12 Monatsübersichten, 52 Wochen und Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(12, 'bujo-month'), pg(52, 'bujo-week'), pg(7, 'lined')] },
-  { id: 'lernen', name: 'Lernbuch', desc: 'A4 mit Cornell-Methode und Karopapier für Rechnungen', set: { format: 'A4', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'cornell'), pg(24, 'grid')] },
-  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Seiten frei wählen', set: { format: 'A5', ...RING }, pages: [pg(72, 'lined')] }
+  { id: 'notizblock', short: 'Liniert + kariert', name: 'Notizbuch', desc: 'Liniert und kariert, das Allround-Buch fürs Büro', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'lined'), pg(24, 'grid')] },
+  { id: 'meeting', short: 'Besprechung + Notizen', name: 'Meeting-Buch', desc: 'Besprechungsseiten mit Thema, Teilnehmern und nächsten Schritten, dazu freie Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'meeting'), pg(24, 'lined')] },
+  { id: 'projekt', short: 'Meilensteine, To-dos, Skizzen', name: 'Projektbuch', desc: 'Meilensteine, To-do-Listen und Punktraster für Skizzen', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(23, 'todo'), pg(46, 'dots')] },
+  { id: 'todo', short: 'To-dos + Notizen', name: 'To-do-Block', desc: 'A6 für den Schreibtisch: Aufgaben mit Kästchen und Platz für Notizen', set: { format: 'A6', ...RING, header: { dateLabel: '', rule: true } }, pages: [pg(40, 'todo'), pg(20, 'lined')] },
+  { id: 'ideen', short: 'Punktraster', name: 'Ideenbuch', desc: 'Punktraster für Skizzen und Mindmaps, mit Deckblatt', set: { format: 'A5', ...RING, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(71, 'dots')] },
+  { id: 'bujo', short: 'Monate, Tracker, Tage', name: 'Bullet Journal', desc: 'Future Log, 12 Monate, Habit-Tracker und Tagesseiten mit Legende', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(45, 'bujo-daily')] },
+  { id: 'woche', short: '12 Monate, 52 Wochen', name: 'Jahresplaner', desc: '12 Monatsübersichten, 52 Wochen und Notizseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(12, 'bujo-month'), pg(52, 'bujo-week'), pg(7, 'lined')] },
+  { id: 'lernen', short: 'Cornell + kariert', name: 'Lernbuch', desc: 'A4 mit Cornell-Methode und Karopapier für Rechnungen', set: { format: 'A4', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(1, 'cover'), pg(47, 'cornell'), pg(24, 'grid')] },
+  { id: 'frei', short: 'Frei wählbar', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Seiten frei wählen', set: { format: 'A5', ...RING }, pages: [pg(72, 'lined')] }
 ];
 /* Umfang anpassen: Inhaltsseiten anteilig auf eine Gesamtzahl bringen, Deckblatt bleibt, feste Zählungen (12 Monate, 52 Wochen) bleiben, wenn möglich */
 const FIXED = { 'bujo-month': 12, 'bujo-week': 52, 'bujo-future': 2, 'bujo-habits': 12 };
@@ -711,4 +713,12 @@ export function bindingMarks(st, s = 'front') {
   if (b === 'wire') { const p = st.holes.wire === '2:1' ? 12.7 : 8.467, a = (L - (n - 1) * p) / 2; list = [...Array(n)].map((_, i) => a + i * p); }
   if (b === 'iso2' || b === 'iso4') { const c = L / 2; list = n === 4 ? [c - 120, c - 40, c + 40, c + 120] : [c - 40, c + 40]; }
   return { edge, W, H, list, kind: b };
+}
+
+/* Größte sinnvolle Logohöhe für das Format (für den Regler im Assistenten) */
+export function logoMaxH(st) {
+  if (!st.logo) return 30;
+  const { W } = pageSize(st);
+  const cw = W - Math.max(+st.margin, st.bind === 'none' ? 0 : +st.holeZone) - +st.margin;
+  return Math.max(5, Math.min(40, cw * 0.9 * st.logo.h / st.logo.w));
 }

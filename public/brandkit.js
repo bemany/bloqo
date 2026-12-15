@@ -89,23 +89,41 @@ export async function fetchBrand(url) {
   }
   await Promise.all(data.logos.map(async l => { try { l.info = await analyzeLogo(await candidateData(l)); } catch (e) { l.info = { broken: true }; } }));
   data.logos = data.logos.filter(l => !l.info.broken).map(l => Object.assign(l, {
-    rank: (l.score || 0) - (l.info.light ? 20 : 0) - (l.info.photo ? 15 : 0) - (l.info.whiteShare > 0.05 ? 3 : 0)
+    rank: (l.score || 0) - (l.info.light ? 2 : 0) - (l.info.photo ? 15 : 0) - (l.info.whiteShare > 0.05 ? 3 : 0)
       + (l.info.dark ? 1 : 0) - (l.info.aspect > 4 && l.info.accent && l.info.dark ? 2 : 0)
       + Math.min(3, Math.log2(Math.max(1, l.w * l.h / 20000)))
   })).sort((a, b) => b.rank - a.rank);
-  data.best = data.logos.find(l => !l.info.light && !l.info.photo) || data.logos[0] || null;
+  data.best = data.logos.find(l => !l.info.photo) || data.logos[0] || null;
   return data;
 }
 
+/* Helles Logo (für dunkle Websites) für weißes Papier dunkel einfärben, Transparenz bleibt */
+export function recolorLogo(dataUrl, hex) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = hex; ctx.fillRect(0, 0, c.width, c.height);
+      res(c.toDataURL('image/png'));
+    };
+    img.onerror = rej; img.src = dataUrl;
+  });
+}
 /* Logo und Farben auf ein Design anwenden; der Name steht nicht doppelt neben dem Logo */
 export async function applyLogo(st, l, brand) {
   st.logo = await normalizeLogo(await candidateData(l), l);
+  if (l.info && l.info.light) {
+    const dark = (brand && (brand.colors.find(c => c.role === 'Text') || {}).hex) || '#16233a';
+    st.logo = Object.assign(st.logo, { src: await recolorLogo(st.logo.src, dark) });
+    l.recolored = true;
+  }
   st.header.on = true;
   st.header.title = '';
   st.header.subtitle = '';
   const inf = l.info || {};
   const pal = brand ? brand.colors : [];
-  st.accent = inf.accent || (pal.find(c => c.role === 'Akzent') || {}).hex || st.accent;
+  st.accent = printable(inf.accent || (pal.find(c => c.role === 'Akzent') || {}).hex || st.accent);
   st.header.color = inf.dark || (pal.find(c => c.role === 'Text') || {}).hex || '#1d232b';
 }
 export function applySiteInfo(st, brand) {
@@ -126,17 +144,36 @@ const hx = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 const toHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 export const tint = (h, k) => toHex(hx(h).map(v => v + (255 - v) * k));   // k=0.7: 70 % zu Weiß
 const lumOf = h => { const [r, g, b] = hx(h).map(v => v / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/* Druckfest: Akzent mit mindestens 3:1 Kontrast zu Weiß und ohne Neon, Linien sichtbar aber zurückhaltend */
+const relLum = h => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; const [r, g, b] = hx(h); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+export const contrastWhite = h => 1.05 / (relLum(h) + 0.05);
+function toHsl(h) { let [r, g, b] = hx(h).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let hh = 0, ss = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; ss = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh /= 6; } return [hh, ss, l]; }
+function fromHsl(hh, ss, l) { const f = n => { const k = (n + hh * 12) % 12, a = ss * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return toHex([f(0), f(8), f(4)].map(v => v * 255)); }
+export function printable(h) {
+  let [hh, ss, l] = toHsl(h);
+  if (ss > 0.85 && l > 0.45) ss = 0.85;                      // Neon zähmen (CMYK)
+  let out = fromHsl(hh, ss, l);
+  while (contrastWhite(out) < 3 && l > 0.05) { l -= 0.03; out = fromHsl(hh, ss, l); }
+  return out;
+}
+export function printableLine(h) {                            // Linienfarbe: Helligkeit etwa 78 %
+  const [hh, ss] = toHsl(h);
+  return fromHsl(hh, Math.min(ss, 0.35), 0.78);
+}
+export const PRINT_PALETTE = ['#16233a', '#1f3a5f', '#2f5a8f', '#0e7490', '#0f766e', '#15803d', '#4d7c0f', '#a16207', '#c2410c', '#b91c1c', '#9f1239', '#be185d', '#7e22ce', '#4338ca', '#475569', '#1d232b'];
+
 export function colorSchemes(brand, logoInfo) {
   const site = brand ? brand.colors.filter(c => c.role === 'Akzent').map(c => c.hex) : [];
   const siteDark = brand ? (brand.colors.find(c => c.role === 'Text') || {}).hex : null;
   const primary = (logoInfo && logoInfo.accent) || site[0] || '#2f5a8f';
   const second = site.find(h => h !== primary && Math.abs(lumOf(h) - lumOf(primary)) > 0.05) || site[1] || null;
   const dark = (logoInfo && logoInfo.dark) || (siteDark && lumOf(siteDark) < 0.25 ? siteDark : '#1d232b');
+  const p1 = printable(primary), p2 = second && printable(second);
   const list = [
-    { id: 'marke', name: 'Markenfarbe', accent: primary, text: dark, line: '#b9c2cc' },
-    { id: 'getoent', name: 'Getönte Linien', accent: primary, text: dark, line: tint(primary, 0.62) },
-    second && { id: 'zweit', name: 'Zweitfarbe', accent: second, text: dark, line: tint(second, 0.65) },
-    { id: 'schlicht', name: 'Schlicht', accent: dark, text: dark, line: '#c4c8ce' }
+    { id: 'marke', name: 'Markenfarbe', accent: p1, text: dark, line: '#bcc3cb' },
+    { id: 'getoent', name: 'Getönte Linien', accent: p1, text: dark, line: printableLine(p1) },
+    p2 && p2 !== p1 && { id: 'zweit', name: 'Zweitfarbe', accent: p2, text: dark, line: printableLine(p2) },
+    { id: 'schlicht', name: 'Schlicht', accent: dark, text: dark, line: '#bcc3cb' }
   ].filter(Boolean);
   return list;
 }
@@ -145,3 +182,12 @@ export function applyScheme(st, sc) {
   st.scheme = sc.id;
   for (const p of st.pages) if (p.pattern.type !== 'cover') p.pattern.color = sc.line;
 }
+
+/* Schemata ohne Marke */
+export const PRESET_SCHEMES = [
+  { id: 'navy', name: 'Navy', accent: '#1f3a5f', text: '#16233a', line: '#b9c2cc' },
+  { id: 'petrol', name: 'Petrol', accent: '#0f766e', text: '#123c38', line: '#b5d6d2' },
+  { id: 'bordeaux', name: 'Bordeaux', accent: '#9f1239', text: '#3b0d1c', line: '#e3c3cc' },
+  { id: 'koralle', name: 'Koralle', accent: '#ff6b4a', text: '#16233a', line: '#f3cfc6' },
+  { id: 'schlicht', name: 'Schlicht', accent: '#1d232b', text: '#1d232b', line: '#c4c8ce' }
+];
