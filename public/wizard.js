@@ -577,7 +577,8 @@ async function restoreRef() {
 }
 /* Teilen-Link: Design plus Bestellung (Papier, Anzahl), öffnet direkt bei Schritt 3 */
 async function shareLink() {
-  return `${location.origin}/app/#d=${await encodeShare(state)}&o=${encodeURIComponent(order.paper)}.${order.blocks}`;
+  // /s/… liefert Messengern ein Vorschaubild der Seite und leitet sofort in den Designer weiter
+  return `${location.origin}/s/${await encodeShare(state)}?o=${encodeURIComponent(order.paper)}.${order.blocks}`;
 }
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));
