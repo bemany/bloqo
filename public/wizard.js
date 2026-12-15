@@ -1,6 +1,6 @@
 /* Bloqo Assistent: drei Schritte, eine Frage pro Schritt, große Vorschau als Block-Mockup.
    Speichert wie der Editor nur im Browser (gleicher Schlüssel), Teilen per Link. */
-import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES, STANDARD_SHEETS, scaleBlock, logoMaxH } from './engine.js';
+import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, decodeShare, RECIPES, applyRecipe, BINDINGS, bindingMarks, PATTERN_NAMES, STANDARD_SHEETS, scaleBlock, logoMaxH, patternFor } from './engine.js';
 import { PAPERS, quote, eur } from './pricing.js';
 import { printPdf, homePdf } from './exporter.js';
 import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite } from './brandkit.js';
@@ -230,23 +230,63 @@ function stepLogo(c) {
   c.append(cta('Weiter: Block wählen', () => go(1)));
 }
 
-/* Schritt 2: Block, Vorlagen als große Galerie über die ganze Breite */
+/* Schritt 2: Block. Reiter Kollektionen (bewährte Zusammenstellungen) oder Einzelne Seiten (Mehrfachauswahl) */
+let galTab = 'kollektionen';
+const PAGE_TYPES = ['lined', 'grid', 'dots', 'todo', 'meeting', 'cornell', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'blank'];
+const FIXED_COUNT = { 'bujo-month': 12, 'bujo-week': 52, 'bujo-future': 2, 'bujo-habits': 12 };
+const contentTypes = d => [...new Set(d.pages.filter(p => p.pattern.type !== 'cover').map(p => p.pattern.type))];
+/* Block aus gewählten Seitenarten bauen und auf den Umfang verteilen */
+function buildFromTypes(types, cover) {
+  const target = nearestSize(state.format, blockSheets());
+  const d = JSON.parse(JSON.stringify(state));
+  d.pages = [];
+  if (cover) d.pages.push({ name: '', count: 1, header: false, pattern: patternFor('cover') });
+  PAGE_TYPES.filter(t => types.includes(t)).forEach(t => d.pages.push({ name: '', count: FIXED_COUNT[t] || 10, header: true, pattern: patternFor(t) }));
+  d.recipe = 'eigen'; d.logo = state.logo;
+  return withScheme(scaleBlock(d, target));
+}
 function stepBlock(c) {
   const sizes = sizesFor(state.format);
   const total = blockSheets();
   c.append(html(`<div class="gal-head"><h1>Was für ein Block?</h1>
-      <div class="gal-opts"><div class="segs" id="fmt">${['A4', 'A5', 'A6'].map(f => `<button type="button" data-v="${f}" class="${state.format === f ? 'on' : ''}">${f}</button>`).join('')}</div>
-      <div class="segs" id="cnt" title="Standard wie bei Atoma: A4 und A5 mit 72 Blatt (144 Seiten), A6 mit 60 Blatt (120 Seiten)">${sizes.map(([n, l]) => `<button type="button" data-v="${n}" class="${total === n ? 'on' : ''}">${l} <small>${n} Blatt</small></button>`).join('')}</div>
-      <button type="button" class="primary" id="next2">Weiter: Fertig</button></div></div>
-    <div class="recipes gallery" id="recipes"></div>`));
+      <div class="gal-opts"><div class="segs tabs" id="tab"><button type="button" data-v="kollektionen" class="${galTab === 'kollektionen' ? 'on' : ''}">Kollektionen</button><button type="button" data-v="seiten" class="${galTab === 'seiten' ? 'on' : ''}">Einzelne Seiten</button></div>
+      <div class="segs" id="fmt">${['A4', 'A5', 'A6'].map(f => `<button type="button" data-v="${f}" class="${state.format === f ? 'on' : ''}">${f}</button>`).join('')}</div>
+      <div class="segs" id="cnt" title="Standard wie bei Atoma: A4 und A5 mit 72 Blatt (144 Seiten), A6 mit 60 Blatt (120 Seiten)">${sizes.map(([n, l]) => `<button type="button" data-v="${n}" class="${total === n ? 'on' : ''}">${l} <small>${n}</small></button>`).join('')}</div>
+      <button type="button" class="primary" id="next2">Weiter</button></div></div>
+    <div class="recipes gallery ${galTab === 'seiten' ? 'types' : ''}" id="recipes"></div>`));
   const R = $('recipes');
-  RECIPES.filter(r => r.id !== 'frei').forEach(r => {
-    const d = recipeIn(r.id);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe' + (state.recipe === r.id ? ' on' : ''); b.title = r.desc;
-    b.innerHTML = `<div class="mini">${mockup(d, contentIndex(d), '#f4f2ed')}</div><b>${esc(r.name)}</b><small>${esc(r.short || '')}</small>`;
-    b.onclick = () => { state = recipeIn(r.id); viewIdx = null; render(); };
-    R.appendChild(b);
-  });
+  if (galTab === 'kollektionen') {
+    RECIPES.filter(r => r.id !== 'frei').forEach(r => {
+      const d = recipeIn(r.id);
+      const types = contentTypes(d);
+      const coll = types.length > 1;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe' + (state.recipe === r.id ? ' on' : '') + (coll ? ' coll' : ''); b.title = r.desc;
+      // Kollektion: Fächer aus den enthaltenen Seitenarten
+      const fan = coll ? `<div class="fan">${types.slice(0, 3).map((t, k) => `<div class="leaf l${k}">${pageSvg(d, d.pages.findIndex(p => p.pattern.type === t), '#ffffff')}</div>`).join('')}</div>` : '';
+      b.innerHTML = `${coll ? `<span class="badge">Kollektion · ${types.length} Seitenarten</span>` : ''}<div class="mini">${coll ? fan : mockup(d, contentIndex(d), '#f4f2ed')}</div><b>${esc(r.name)}</b><small>${esc(r.short || '')}</small>`;
+      b.onclick = () => { state = recipeIn(r.id); viewIdx = null; render(); };
+      R.appendChild(b);
+    });
+  } else {
+    const cur = contentTypes(state), hasCover = state.pages.some(p => p.pattern.type === 'cover');
+    const cv = document.createElement('label'); cv.className = 'covertoggle';
+    cv.innerHTML = `<input type="checkbox" ${hasCover ? 'checked' : ''}> Mit Deckblatt (Logo groß)`;
+    cv.querySelector('input').onchange = e => { state = buildFromTypes(cur, e.target.checked); viewIdx = null; render(); };
+    c.querySelector('.gal-head').after(cv);
+    PAGE_TYPES.forEach(t => {
+      const on = cur.includes(t);
+      const d = buildFromTypes([t], false);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe pick' + (on ? ' on' : '');
+      b.innerHTML = `<span class="check">${on ? '✓' : ''}</span><div class="mini">${pageSvg(d, 0, '#ffffff')}</div><b>${esc(PATTERN_NAMES[t].replace('Bullet Journal: ', ''))}</b>`;
+      b.onclick = () => {
+        const next = on ? cur.filter(x => x !== t) : [...cur, t];
+        if (!next.length) { toast('Mindestens eine Seitenart muss drin sein.'); return; }
+        state = buildFromTypes(next, hasCover); viewIdx = null; render();
+      };
+      R.appendChild(b);
+    });
+  }
+  $('tab').querySelectorAll('button').forEach(b => b.onclick = () => { galTab = b.dataset.v; render(); });
   $('fmt').querySelectorAll('button').forEach(b => b.onclick = () => { const k = sizes.findIndex(x => x[0] === nearestSize(state.format, total)); state.format = b.dataset.v; scaleBlock(state, sizesFor(state.format)[Math.max(0, k)][0]); render(); });
   $('cnt').querySelectorAll('button').forEach(b => b.onclick = () => { scaleBlock(state, +b.dataset.v); render(); });
   $('next2').onclick = () => go(2);
