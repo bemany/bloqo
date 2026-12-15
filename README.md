@@ -78,7 +78,7 @@ Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt. Für die Funct
 
 ## Mitmachen
 
-Ideen, Fehler und Lochmaße bitte als [Issue](https://github.com/bemany/atoma-notiz/issues). Pull Requests sind willkommen: Es gibt keinen Build, keine Abhängigkeiten, nur HTML und JavaScript. Neue Lineaturen entstehen in `public/engine.js` (`buildScene` und `PRESETS`).
+Ideen, Fehler und Lochmaße bitte als [Issue](https://github.com/bemany/bloqo/issues). Pull Requests sind willkommen: Es gibt keinen Build, keine Abhängigkeiten, nur HTML und JavaScript. Neue Lineaturen entstehen in `public/engine.js` (`buildScene` und `PRESETS`).
 
 ## Deployment
 

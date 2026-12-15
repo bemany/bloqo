@@ -25,7 +25,7 @@ Notizblätter für Atoma-Ringbücher, Einlagen für Discbound-Notizbücher selbs
 >
 > Kein Konto, nichts wird gespeichert. Und weil es 2026 ist: Es gibt auch eine MCP-Schnittstelle, damit Claude und Co. die Blätter für dich entwerfen können.
 >
-> Wer mitmachen will, Vorlagen vorschlagen oder die genauen Atoma-Lochmaße messen kann: github.com/bemany/atoma-notiz
+> Wer mitmachen will, Vorlagen vorschlagen oder die genauen Atoma-Lochmaße messen kann: github.com/bemany/bloqo
 >
 > #Firmengeschenk #OpenSource #BulletJournal #Discbound #MCP
 
@@ -46,4 +46,4 @@ Notizblätter für Atoma-Ringbücher, Einlagen für Discbound-Notizbücher selbs
 - „Atoma“ nur als Bestimmungshinweis verwenden: „passend für Atoma-Ringbücher“. Nie als Produktname, nie das Atoma-Logo, nie „Original Atoma“ oder „Atoma-Blätter“.
 - Überall der Satz: „Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.“
 - Hauptadresse bloqo.de; atoma.bemany.tech leitet nur weiter.
-- Der Repo-Name `atoma-notiz` enthält die Marke ebenfalls; Umbenennung in `bloqo` wäre konsequent (GitHub leitet alte Links weiter).
+- Repo heißt `bemany/bloqo` (vorher `atoma-notiz`, GitHub leitet alte Links weiter).
