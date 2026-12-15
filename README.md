@@ -82,6 +82,6 @@ Ideen, Fehler und Lochmaße bitte als [Issue](https://github.com/bemany/bloqo/is
 
 ## Deployment
 
-Cloudflare Pages ist direkt mit diesem GitHub-Repository verbunden. Jeder Push auf `main` veröffentlicht den Inhalt von `public/` und die Functions aus `functions/` im Projekt `atoma-notiz`. Der Build-Befehl bleibt leer.
+Cloudflare Pages ist direkt mit diesem GitHub-Repository verbunden. Jeder Push auf `main` veröffentlicht den Inhalt von `public/` und die Functions aus `functions/` im Projekt [bloqo](https://bloqo.pages.dev). Der Build-Befehl bleibt leer.
 
 Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.
