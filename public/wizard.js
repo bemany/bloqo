@@ -252,6 +252,13 @@ function fontRow(F) {
   btn.onclick = e => {
     e.stopPropagation(); document.querySelectorAll('.pop').forEach(o => { if (o !== pop) o.hidden = true; });
     pop.hidden = !pop.hidden;
+    // Nach oben öffnen, wenn unten kein Platz ist; Liste passt sich der freien Höhe an
+    if (!pop.hidden) {
+      const r = btn.getBoundingClientRect(), below = window.innerHeight - r.bottom - 12, above = r.top - 70;
+      const up = below < 360 && above > below;
+      pop.classList.toggle('up', up);
+      pop.querySelector('.fontlist').style.maxHeight = Math.max(160, Math.min(300, (up ? above : below) - 50)) + 'px';
+    }
     const t = (state.header.title || 'Notizen').slice(0, 22);
     pop.querySelectorAll('.fl-sample').forEach(el => { el.textContent = t; });
     if (!pop.hidden) all.forEach(f => { if (f.name !== '_std') previewFace(f.name); });
