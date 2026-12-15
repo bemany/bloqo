@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Bloqo</title>
+<meta name="description" content="Eigene Notizblöcke mit Logo gestalten und als druckfertiges PDF exportieren: Ringbuch, Spirale, Abheftlochung oder Abreißblock. Alles läuft im Browser, nichts wird gespeichert.">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="canonical" href="https://bloqo.de/editor/">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Bloqo Designer">
+<meta property="og:description" content="Eigene Notizblöcke mit Logo gestalten und als PDF drucken.">
+<meta property="og:image" content="https://bloqo.de/img/og.png">
+<meta property="og:url" content="https://bloqo.de/app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" title="Zur Startseite">
+    <img src="/brand/bloqo-icon.svg" width="30" height="30" alt="">
+    <div>
+      <img src="/brand/bloqo-wortmarke.svg" height="20" alt="Bloqo" class="wordmark">
+      <span>Experten-Editor · <a href="/app/">zurück zum Assistenten</a></span>
+    </div>
+  </a>
+  <div class="actions">
+    <button id="btn-pdf" class="primary"><span class="long">PDF für Druckerei</span><span class="short">PDF</span></button>
+    <button id="btn-pdf-home" class="hide-s">PDF zum Selbstdrucken</button>
+    <details class="menu">
+      <summary aria-label="Weitere Aktionen">Mehr</summary>
+      <div class="menu-body">
+        <button id="btn-pdf-home2" class="show-s">PDF zum Selbstdrucken</button>
+        <button id="btn-share">Link zum Design kopieren</button>
+        <button id="btn-svg">Vorschau als SVG</button>
+        <button id="btn-cal">Messblatt für den Locher</button>
+        <hr>
+        <button id="btn-save">Design herunterladen (.json)</button>
+        <label class="filebtn">Design laden (.json)<input type="file" id="file-import" accept=".json,application/json"></label>
+        <hr>
+        <button id="btn-reset" class="danger">Alles zurücksetzen</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="stage-bar">
+      <div class="seg" role="tablist">
+        <button data-side="front" class="on">Vorderseite</button>
+        <button data-side="back">Rückseite</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="ov-holes" checked> Löcher</label>
+      <label class="chk"><input type="checkbox" id="ov-bleed"> Beschnitt</label>
+      <span id="info" class="info"></span>
+    </div>
+    <div id="preview" class="preview"></div>
+    <div id="strip" class="strip" hidden></div>
+    <p class="hint">Löcher und Leimrand sind nur Vorschau und werden nicht gedruckt. Gebunden wird nach dem Druck.</p>
+  </section>
+  <aside id="panel" aria-label="Einstellungen"></aside>
+</main>
+
+<footer class="foot">
+  <span>Kein Konto, kein Server: Dein Design bleibt in diesem Browser.</span>
+  <span id="savestate"></span>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/pdf.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

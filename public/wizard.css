@@ -1,0 +1,126 @@
+:root{
+  --ink:#16233a; --ink2:#2f3b4f; --mute:#6b7280; --line:#e3e0d8; --paper:#f6f1e7; --bg:#ebe8e1; --acc:#16233a; --coral:#ff6b4a; --ok:#1f8a5b;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); -webkit-text-size-adjust:100%;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--bg); min-height:100vh; min-height:100dvh}
+button{font:inherit; cursor:pointer; color:inherit}
+a{color:var(--ink2)}
+
+.bar{position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:20px; padding:12px 28px; padding-top:max(12px, env(safe-area-inset-top)); background:rgba(235,232,225,.92); backdrop-filter:blur(8px)}
+.brand{display:flex; align-items:center; gap:10px}
+.brand img{display:block}
+.progress{list-style:none; margin:0 auto; padding:0; display:flex; gap:6px}
+.progress button{display:flex; align-items:center; gap:8px; border:0; background:none; padding:6px 12px; border-radius:99px; color:var(--mute); font-weight:600}
+.progress b{width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:#d9d5cc; color:#fff; font-size:12px}
+.progress li.on button{background:#fff; color:var(--ink)}
+.progress li.on b{background:var(--ink)}
+.progress li.done b{background:var(--coral)}
+.expert{font-size:13px; color:var(--mute); text-decoration:none; white-space:nowrap}
+.expert:hover{color:var(--ink)}
+
+.wiz{display:grid; grid-template-columns:minmax(380px, 520px) 1fr; gap:40px; max-width:1320px; margin:0 auto; padding:24px 28px 60px; align-items:start}
+.controls h1{font-size:40px; line-height:1.05; letter-spacing:-.02em; margin:12px 0 10px}
+.lead{font-size:18px; color:var(--ink2); margin:0 0 22px; line-height:1.45}
+.show{position:sticky; top:80px; display:flex; flex-direction:column; align-items:center}
+.mock{width:100%; display:flex; justify-content:center}
+.mock > svg{width:auto; height:auto; max-width:100%; max-height:calc(100vh - 170px); filter:drop-shadow(0 22px 40px rgba(22,35,58,.22))}
+.caption{margin:14px 0 0; color:var(--mute); font-size:14px; font-weight:600}
+
+.big-input{display:flex; gap:10px; background:#fff; padding:8px; border-radius:16px; box-shadow:0 8px 24px rgba(22,35,58,.08)}
+.big-input input{flex:1; min-width:0; border:0; font:inherit; font-size:20px; padding:12px 12px; outline:none; background:none}
+.primary{background:var(--ink); color:#fff; border:0; border-radius:12px; padding:12px 20px; font-weight:600}
+.primary:hover{background:#22324f}
+.primary:disabled{opacity:.6; cursor:wait}
+.primary.big{padding:16px 26px; font-size:17px}
+.ghost{background:none; border:0; color:var(--mute); padding:12px 8px}
+.alt{display:flex; gap:18px; margin:14px 4px 0}
+.link{background:none; border:0; padding:0; color:var(--ink2); text-decoration:underline; text-underline-offset:3px; cursor:pointer; font-size:15px}
+.status{display:flex; align-items:center; gap:10px; color:var(--ink2); margin:18px 4px}
+.spin{width:16px; height:16px; border-radius:50%; border:2px solid #cfcabe; border-top-color:var(--ink); animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.warn{background:#fff4e5; color:#7a4300; border-radius:12px; padding:12px 14px; margin:16px 0 0}
+.ok{background:#e7f6ee; color:var(--ok); border-radius:12px; padding:14px 16px; font-weight:600}
+
+.card,.choice{background:#fff; border-radius:18px; padding:20px 22px; margin-top:22px; box-shadow:0 8px 24px rgba(22,35,58,.06)}
+.card h3,.choice h3{margin:0 0 12px; font-size:17px}
+.desc{color:var(--ink2); margin:-4px 0 14px; line-height:1.45}
+.row{display:grid; grid-template-columns:80px 1fr auto; align-items:center; gap:12px; margin-top:14px}
+.row.top{align-items:start}
+.row>span{color:var(--mute); font-size:14px}
+.row input[type=text]{grid-column:2/-1; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px}
+.row input[type=range]{width:100%; accent-color:var(--ink)}
+.row em{font-style:normal; font-weight:600; font-size:14px; min-width:54px; text-align:right}
+.segs{grid-column:2/-1; display:flex; background:#f1efe9; border-radius:10px; padding:3px; gap:3px}
+.segs.wrap{flex-wrap:wrap}
+.segs button{flex:1; border:0; background:none; padding:9px 8px; border-radius:8px; font-weight:600; color:var(--ink2); white-space:nowrap}
+.segs button.on{background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dots{grid-column:2/-1; display:flex; gap:10px; flex-wrap:wrap}
+.dot{width:32px; height:32px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px var(--line); padding:0; display:block}
+.dot.on{box-shadow:0 0 0 2px var(--ink)}
+.dot.custom{background:conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#d946ef,#f43f5e); position:relative; overflow:hidden; cursor:pointer}
+.dot.custom input{position:absolute; inset:0; opacity:0; cursor:pointer}
+.logos{display:flex; gap:10px; flex-wrap:wrap}
+.logo{width:110px; height:64px; border:2px solid var(--line); border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; padding:8px}
+.logo.on{border-color:var(--ink)}
+.logo.dark{background:#1d232b}
+.logo img{max-width:100%; max-height:100%; object-fit:contain}
+.plist{grid-column:2/-1; list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; font-size:14px}
+.hint{color:var(--mute); font-size:13px; margin:16px 0 0}
+
+.recipes{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+.recipe{background:#fff; border:2px solid transparent; border-radius:16px; padding:10px 10px 12px; text-align:left; display:flex; flex-direction:column; gap:4px; box-shadow:0 4px 14px rgba(22,35,58,.06)}
+.recipe:hover{border-color:#d9d5cc}
+.recipe.on{border-color:var(--ink)}
+.recipe .mini{height:150px; display:flex; align-items:center; justify-content:center; background:#f4f2ed; border-radius:10px; margin-bottom:6px}
+.recipe .mini > svg{height:136px; width:auto; max-width:100%}
+.recipe b{font-size:14px}
+.recipe small{color:var(--mute); font-size:12px; line-height:1.3}
+
+.cta{display:flex; justify-content:space-between; align-items:center; margin-top:28px}
+.cta .primary{margin-left:auto}
+
+.primary-choice{border:2px solid var(--ink)}
+.stepper{grid-column:2/-1; display:flex; align-items:center; gap:6px}
+.stepper button{width:40px; height:40px; border-radius:10px; border:1px solid var(--line); background:#fff; font-size:20px}
+.stepper input{width:80px; text-align:center; font:inherit; font-size:18px; font-weight:600; padding:8px; border:1px solid var(--line); border-radius:10px}
+.price{display:flex; justify-content:space-between; align-items:end; margin:18px 0 6px; padding:14px 16px; background:var(--paper); border-radius:12px}
+.price strong{display:block; font-size:30px; letter-spacing:-.02em}
+.price span{color:var(--mute); font-size:13px}
+.price .per{text-align:right; font-size:13px; color:var(--ink2)}
+.ask{display:flex; flex-direction:column; gap:10px; margin-top:12px}
+.ask input,.ask textarea{font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fff}
+.fine{font-size:12px; color:var(--mute); margin:2px 0 0}
+.hp{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden}
+.btns{display:flex; flex-wrap:wrap; gap:8px}
+.btns button{background:#f1efe9; border:0; border-radius:10px; padding:11px 14px; font-weight:600}
+.btns button:hover{background:#e6e2d9}
+.toast{position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:14px; z-index:30; max-width:min(92vw,520px); text-align:center}
+
+@media (max-width:980px){
+  .wiz{grid-template-columns:1fr; gap:10px; padding:10px 16px 40px}
+  .show{position:static; order:-1}
+  .mock > svg{max-height:42vh}
+  .controls h1{font-size:30px}
+  .recipes{grid-template-columns:1fr 1fr}
+  .bar{padding:10px 16px; gap:10px}
+  .expert{display:none}
+  .progress button{padding:6px 8px; font-size:13px}
+}
+@media (max-width:520px){
+  .brand img:last-child{display:none}
+  .lead{font-size:16px}
+  .big-input input{font-size:17px}
+  .row{grid-template-columns:64px 1fr auto}
+  .recipe .mini{height:120px} .recipe .mini > svg{height:110px}
+  input,textarea{font-size:16px}
+}
+
+.controls{min-width:0}
+.big-input button{flex:none}
+.schemes{grid-column:2/-1; display:flex; flex-wrap:wrap; gap:8px}
+.scheme{display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; border-radius:99px; padding:6px 12px 6px 6px; font-size:13px; font-weight:600; color:var(--ink2); position:relative; cursor:pointer}
+.scheme.on{border-color:var(--ink); box-shadow:0 0 0 1px var(--ink)}
+.scheme i{width:26px; height:26px; border-radius:50%; display:block; background:conic-gradient(var(--a) 0 50%, var(--l) 0 75%, var(--t) 0)}
+.scheme.custom i{background:conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#d946ef,#f43f5e)}
+.scheme.custom input{position:absolute; inset:0; opacity:0; cursor:pointer}

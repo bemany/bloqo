@@ -444,7 +444,7 @@ let askOpen = false;
 async function requestText() {
   const q = orderQuote();
   const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nBindung: ${BINDINGS[state.bind].name}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: hochgeladen, bitte als Datei nachreichen' : ''}`;
+  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nBindung: ${BINDINGS[state.bind].name}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: als Anhang dabei' : ''}`;
   return { link, summary };
 }
 async function askPrint() { askOpen = !askOpen; buildPanel(); if (askOpen) { const f = document.querySelector('.ask-form input[name="name"]'); if (f) f.focus(); } }
@@ -455,14 +455,14 @@ function askForm() {
     <label class="f"><span>Nachricht (optional, z. B. Wunschtermin)</span><textarea name="note" rows="3" maxlength="2000"></textarea></label>
     <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
     <button type="submit" class="primary wide">Anfrage senden</button>
-    <p class="mini">Deine Angaben gehen nur per Mail an mich und werden nirgends gespeichert. Das Logo bitte nach meiner Antwort als Datei schicken.</p>`;
+    <p class="mini">Deine Angaben gehen nur per Mail an mich und werden nirgends gespeichert. Das Logo geht automatisch mit.</p>`;
   f.onsubmit = async e => {
     e.preventDefault();
     const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sende …';
     const { link, summary } = await requestText();
     const data = Object.fromEntries(new FormData(f).entries());
     try {
-      const res = await fetch('/api/anfrage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, link, summary }) });
+      const res = await fetch('/api/anfrage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, link, summary, logo: state.logo ? state.logo.src : '' }) });
       const out = await res.json().catch(() => ({}));
       if (res.ok && out.ok) { askOpen = false; buildPanel(); toast('Danke! Die Anfrage ist raus, ich melde mich per Mail.'); return; }
       if (res.status === 503 || res.status === 404) {

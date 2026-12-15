@@ -8,7 +8,8 @@ Eigene Notizblöcke gestalten, zum Beispiel als Firmengeschenk, und als druckfer
 
 ## Was die App kann
 
-- **Ablauf in drei Schritten:** Marke (Website eintragen, Logo und Farbe werden direkt übernommen), Block (fertige Rezepte nach bewährten Mustern), Fertig
+- **Assistent (`/app/`):** drei Schritte Logo, Block, Fertig mit großer Block-Vorschau (Mockup mit Atoma-Scheiben), Farbschemata aus der Website, Druckanfrage mit Logo und Druck-PDF im Anhang
+- **Experten-Editor (`/editor/`):** alle Einstellungen, Seiten einzeln zusammenstellen, alle Bindungen
 - **Rezepte:** Klassischer Notizblock, Meeting-Block, To-do-Block, Ideenbuch, Bullet Journal, Wochenplaner, Lernblock, frei
 - **Block aus Bausteinen:** z. B. 1 Deckblatt, 12 Monatsseiten, 40 Tagesseiten; jede Lineatur mit eigener Anzahl, Reihenfolge frei
 - **Druck und Lochung auf Anfrage:** Preisrechner mit Papierwahl und Mengenrabatt (`public/pricing.js`), Anfrage mit Design-Link
@@ -69,7 +70,9 @@ Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt. Für die Funct
 | Datei | Inhalt |
 |---|---|
 | `public/index.html`, `public/landing.css` | Landingpage |
-| `public/app/index.html`, `public/app.js`, `public/app.css` | Designer |
+| `public/app/index.html`, `public/wizard.js`, `public/wizard.css` | Assistent |
+| `public/editor/index.html`, `public/app.js`, `public/app.css` | Experten-Editor |
+| `public/brandkit.js`, `public/exporter.js` | Marke im Browser (Logo-Auswertung, Farbschemata) und PDF-Export |
 | `public/engine.js` | Layout-Kern (Formate, Vorlagen, Prüfung, Szene, SVG, Teilen-Link), genutzt von App und MCP |
 | `public/pricing.js`, `public/landing.js` | Preisrechner und Preistabelle (alle Annahmen zentral anpassbar) |
 | `public/pdf.js` | kleiner PDF-Schreiber ohne Abhängigkeiten |

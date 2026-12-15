@@ -646,16 +646,16 @@ const PAT = {
 };
 export const patternFor = type => clone(PAT[type] || { type });
 const pg = (count, type, header = true) => ({ name: '', count, header: type === 'cover' ? false : header, pattern: patternFor(type) });
-const GLUE = { bind: 'glue', binding: 'top', holeZone: 7, back: { on: false } };
+const RING = { bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true } };
 export const RECIPES = [
-  { id: 'notizblock', name: 'Klassischer Notizblock', desc: 'A5 Abreißblock, 50 Blatt liniert, Logo oben', set: { format: 'A5', ...GLUE, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'lined')] },
-  { id: 'meeting', name: 'Meeting-Block', desc: 'A4 Abreißblock mit Thema, Teilnehmern und nächsten Schritten', set: { format: 'A4', ...GLUE, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'meeting')] },
-  { id: 'todo', name: 'To-do-Block', desc: 'A6 Abreißblock mit Kästchen für den Schreibtisch', set: { format: 'A6', ...GLUE, header: { dateLabel: '', rule: true } }, pages: [pg(50, 'todo')] },
-  { id: 'ideen', name: 'Ideenbuch', desc: 'A5 Ringbuch, Deckblatt und 80 Blatt Punktraster', set: { format: 'A5', bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true }, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(80, 'dots')] },
-  { id: 'bujo', name: 'Bullet Journal', desc: 'A5 Ringbuch: Future Log, 12 Monate, Habit-Tracker, 60 Tagesseiten', set: { format: 'A5', bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true }, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(60, 'bujo-daily')] },
-  { id: 'woche', name: 'Wochenplaner', desc: 'A5 Spiralbindung, Deckblatt und 52 Wochenseiten', set: { format: 'A5', bind: 'wire', binding: 'left', holeZone: 12, back: { on: true }, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(52, 'bujo-week')] },
-  { id: 'lernen', name: 'Lernblock', desc: 'A4 abheftgelocht, Cornell-Methode mit Stichwortspalte', set: { format: 'A4', bind: 'iso4', binding: 'left', holeZone: 20, back: { on: true }, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'cornell')] },
-  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Format, Bindung und Seiten frei wählen', set: { format: 'A5', bind: 'none', binding: 'left', holeZone: 0, back: { on: true } }, pages: [pg(50, 'lined')] }
+  { id: 'notizblock', name: 'Notizblock', desc: 'A5 Ringbuch-Einlage, 50 Blatt liniert, Logo oben', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'lined')] },
+  { id: 'meeting', name: 'Meeting-Block', desc: 'A5 mit Thema, Teilnehmern und nächsten Schritten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'meeting')] },
+  { id: 'todo', name: 'To-do-Block', desc: 'A6 mit Kästchen, handlich für den Schreibtisch', set: { format: 'A6', ...RING, header: { dateLabel: '', rule: true } }, pages: [pg(50, 'todo')] },
+  { id: 'ideen', name: 'Ideenbuch', desc: 'A5, Deckblatt und 80 Blatt Punktraster', set: { format: 'A5', ...RING, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(80, 'dots')] },
+  { id: 'bujo', name: 'Bullet Journal', desc: 'A5: Future Log, 12 Monate, Habit-Tracker, 60 Tagesseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(60, 'bujo-daily')] },
+  { id: 'woche', name: 'Wochenplaner', desc: 'A5, Deckblatt und 52 Wochenseiten', set: { format: 'A5', ...RING, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(52, 'bujo-week')] },
+  { id: 'lernen', name: 'Lernblock', desc: 'A4, Cornell-Methode mit Stichwortspalte', set: { format: 'A4', ...RING, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'cornell')] },
+  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Seiten frei wählen', set: { format: 'A5', ...RING }, pages: [pg(50, 'lined')] }
 ];
 /* Rezept auf ein Design anwenden: Marke bleibt, Format, Bindung und Seiten kommen aus dem Rezept */
 export function applyRecipe(st, id) {
@@ -665,4 +665,18 @@ export function applyRecipe(st, id) {
   const out = sanitize(Object.assign(merge(st, r.set), { pages: clone(r.pages), recipe: id })).design;
   out.logo = logo; out.recipe = id;
   return out;
+}
+
+/* Positionen der Bindung entlang der Kante (für Mockups): {edge, list:[mm], kind} */
+export function bindingMarks(st, s = 'front') {
+  const { W, H } = pageSize(st);
+  const edge = bindEdge(st, s);
+  const L = edge === 'top' ? W : H;
+  const b = st.bind || 'atoma';
+  const n = holeCount(st);
+  let list = [];
+  if (b === 'atoma') { const p = +st.holes.pitch, a = (L - (n - 1) * p) / 2; list = [...Array(n)].map((_, i) => a + i * p); }
+  if (b === 'wire') { const p = st.holes.wire === '2:1' ? 12.7 : 8.467, a = (L - (n - 1) * p) / 2; list = [...Array(n)].map((_, i) => a + i * p); }
+  if (b === 'iso2' || b === 'iso4') { const c = L / 2; list = n === 4 ? [c - 120, c - 40, c + 40, c + 120] : [c - 40, c + 40]; }
+  return { edge, W, H, list, kind: b };
 }
