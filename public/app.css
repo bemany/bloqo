@@ -167,3 +167,4 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
   .fields{grid-template-columns:1fr 1fr; gap:10px 8px; padding:2px 12px 14px}
   .chk{font-size:13px}
 }
+.brand .wordmark{align-self:flex-start; height:22px; width:auto; display:block}
