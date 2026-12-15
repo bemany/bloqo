@@ -11,7 +11,7 @@ export const PAPERS = {
 };
 
 /* Wie viele Blätter des Formats aus einem A4-Bogen entstehen */
-export const UP = { A4: 1, A5: 2, A6: 4, A7: 8 };
+export const UP = { A4: 1, A5: 2, A6: 4, A7: 8, DL: 3, Q100: 4 };
 
 export const COST = {
   printPerA4Side: 0.03,   // Toner und Verschleiß pro bedruckter A4-Seite (Lineatur, kleines Logo)
@@ -42,7 +42,17 @@ export const TIERS = [
 ];
 export const MIN_ORDER_SHEETS = 25;
 
-const SHEET_MM = { A4: [210, 297], A5: [148, 210], A6: [105, 148], A7: [74, 105] };
+/* Bindung im Hobby-Service: Lochen oder Leimen; Spirale macht der Copyshop */
+export const BIND_COST = {
+  atoma: { label: 'mit dem Atoma Locher gelocht' },
+  iso2: { label: '2-fach gelocht', perStroke: 15, sec: 6 },
+  iso4: { label: '4-fach gelocht', perStroke: 12, sec: 8 },
+  glue: { label: 'oben verleimt mit Graupappe', setupMin: 20, minPerBlock: 3, eurPerBlock: 0.3 },
+  wire: { label: 'ungebunden (Spiralbindung nicht im Service)' },
+  none: { label: 'lose, ungebunden' }
+};
+
+const SHEET_MM = { A4: [210, 297], A5: [148, 210], A6: [105, 148], A7: [74, 105], DL: [99, 210], Q100: [100, 100] };
 
 /* opts: {format, paper, sheets, duplex, shipping:true} */
 export function quote(opts) {
@@ -56,20 +66,26 @@ export function quote(opts) {
   const coverA4 = Math.ceil(coverSheets * (1 + COST.waste) / up);
   const material = (a4 - coverA4) * paper.eurPerA4 + coverA4 * PAPERS.karton250.eurPerA4;
   const print = a4 * COST.printPerA4Side * (duplex ? 2 : 1);
-  const strokes = Math.ceil((sheets - coverSheets) / paper.perPunch) + coverSheets;
-  const minutes = COST.setupMin + (up > 1 ? COST.cutMinPer100 * a4 / 100 : 0) + strokes * COST.punchSecPerStroke / 60;
+  const bind = BIND_COST[opts.bind] ? opts.bind : 'atoma';
+  const blocks = Math.max(1, Math.round(+opts.blocks || Math.ceil(sheets / 50)));
+  let strokes = 0, bindMin = 0, bindEur = 0;
+  if (bind === 'atoma') { strokes = Math.ceil((sheets - coverSheets) / paper.perPunch) + coverSheets; bindMin = strokes * COST.punchSecPerStroke / 60; }
+  if (bind === 'iso2' || bind === 'iso4') { strokes = Math.ceil(sheets / BIND_COST[bind].perStroke); bindMin = strokes * BIND_COST[bind].sec / 60; }
+  if (bind === 'glue') { bindMin = BIND_COST.glue.setupMin + blocks * BIND_COST.glue.minPerBlock; bindEur = blocks * BIND_COST.glue.eurPerBlock; }
+  const minutes = COST.setupMin + (up > 1 ? COST.cutMinPer100 * a4 / 100 : 0) + bindMin;
   const labor = minutes / 60 * COST.hourly;
   const [w, h] = SHEET_MM[format];
-  const grams = ((sheets - coverSheets) * paper.gsm + coverSheets * 250) * (w / 1000) * (h / 1000) + 80;
+  const grams = ((sheets - coverSheets) * paper.gsm + coverSheets * 250) * (w / 1000) * (h / 1000) + 80 + (bind === 'glue' ? blocks * 900 * (w / 1000) * (h / 1000) : 0);
   const ship = opts.shipping === false ? { name: 'Abholung', eur: 0 } : shipping(grams);
-  const cost = material + print + labor + COST.packaging;
+  const cost = material + print + labor + bindEur + COST.packaging;
   const tier = [...TIERS].reverse().find(t => sheets >= t.from);
   const goods = cost * (1 + tier.markup);
   const total = goods + ship.eur;
   const round = v => Math.round(v * 100) / 100;
   return {
     format, paper: paper.name, sheets, coverSheets, duplex, a4Sheets: a4, strokes, minutes: Math.round(minutes),
-    breakdown: { material: round(material), print: round(print), labor: round(labor), packaging: COST.packaging, markup: round(goods - cost) },
+    bind, bindLabel: BIND_COST[bind].label,
+    breakdown: { material: round(material + bindEur), print: round(print), labor: round(labor), packaging: COST.packaging, markup: round(goods - cost) },
     markupPct: Math.round(tier.markup * 100), tier: tier.label,
     goods: round(goods), perSheet: round(goods / sheets), per50: round(goods / sheets * 50),
     shipping: { ...ship, grams: Math.round(grams) }, total: round(total)
@@ -79,9 +95,9 @@ export function quote(opts) {
 export const eur = v => v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 
 /* Preistabelle: Preis pro Block à 50 Blatt je Format, Papier und Menge */
-export function priceTable(format = 'A5', blocks = [1, 2, 5, 10, 20], duplex = true) {
+export function priceTable(format = 'A5', blocks = [1, 2, 5, 10, 20], duplex = true, bind = 'atoma') {
   return Object.entries(PAPERS).filter(([k]) => k !== 'karton250').map(([k, p]) => ({
     paper: p.name, desc: p.desc,
-    cells: blocks.map(b => quote({ format, paper: k, sheets: b * 50, duplex, shipping: false }).per50)
+    cells: blocks.map(b => quote({ format, paper: k, sheets: b * 50, blocks: b, duplex: bind === 'glue' ? false : duplex, bind, shipping: false }).per50)
   }));
 }

@@ -1,14 +1,14 @@
 /* Layout-Kern: wird von der App im Browser und vom MCP-Server (Cloudflare Pages Function) genutzt.
    Keine DOM-Abhängigkeiten. Alle Maße in Millimetern, Ursprung oben links im Endformat. */
 
-export const FORMATS = { A4: [210, 297], A5: [148, 210], A6: [105, 148], A7: [74, 105] };
+export const FORMATS = { A4: [210, 297], A5: [148, 210], A6: [105, 148], A7: [74, 105], DL: [99, 210], Q100: [100, 100] };
 export const MM = 25.4 / 72;
 
 export const DEFAULTS = {
   v: 1,
   name: 'Mein Notizblatt',
   format: 'A5', customW: 148, customH: 210, orientation: 'portrait',
-  binding: 'left', holeZone: 13, margin: 8,
+  bind: 'atoma', binding: 'left', holeZone: 13, margin: 8,
   pattern: { type: 'lined', spacing: 7, color: '#b9c2cc', weight: 0.2, dot: 0.5, marginLine: false, marginPos: 20, marginColor: '#e0a3a3' },
   header: {
     on: true, height: 18, title: 'Firmenname', subtitle: 'Notizen', font: 'sans', bold: true,
@@ -23,7 +23,7 @@ export const DEFAULTS = {
   watermark: { on: false, opacity: 0.07, size: 60 },
   back: { on: true, footer: false },
   print: { bleed: 3, marks: true },
-  holes: { autoCount: true, count: 8, pitch: 25.4, edge: 6, head: 6, slot: 3 }
+  holes: { autoCount: true, count: 8, pitch: 25.4, edge: 6, head: 6, slot: 3, wire: '3:1' }
 };
 
 export const PRESETS = {
@@ -41,8 +41,20 @@ export const PRESETS = {
   'Leer mit Logo': { d: 'Blanko mit Logo als Wasserzeichen', v: { pattern: { type: 'blank' }, watermark: { on: true, opacity: 0.06, size: 60 }, band: { pos: 'none', width: 4 }, header: { rule: false } } }
 };
 
+/* Bindungsarten: freier Rand an der Bindekante, Rückseite gespiegelt, Name */
+export const BINDINGS = {
+  atoma: { name: 'Atoma und Discbound (Pilzschnitte)', zone: 13, back: true },
+  wire: { name: 'Spiralbindung (Wire-O)', zone: 12, back: true },
+  iso2: { name: 'Abheftlochung 2-fach', zone: 20, back: true },
+  iso4: { name: 'Abheftlochung 4-fach', zone: 20, back: true },
+  glue: { name: 'Abreißblock (oben verleimt)', zone: 7, back: false },
+  none: { name: 'Lose Blätter, ohne Bindung', zone: 0, back: false }
+};
+
 export const ENUMS = {
-  format: ['A4', 'A5', 'A6', 'A7', 'custom'],
+  format: ['A4', 'A5', 'A6', 'A7', 'DL', 'Q100', 'custom'],
+  bind: ['atoma', 'wire', 'iso2', 'iso4', 'glue', 'none'],
+  'holes.wire': ['3:1', '2:1'],
   orientation: ['portrait', 'landscape'],
   binding: ['left', 'top'],
   'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
@@ -164,9 +176,15 @@ export function bindEdge(st, s) {
 export function holeCount(st) {
   const { W, H } = pageSize(st);
   const L = st.binding === 'top' ? W : H;
+  const b = st.bind || 'atoma';
+  if (b === 'wire') return Math.max(2, Math.floor((L - 12) / wirePitch(st)) + 1);
+  if (b === 'iso2') return 2;
+  if (b === 'iso4') return L >= 250 ? 4 : 2;
+  if (b !== 'atoma') return 0;
   if (!st.holes.autoCount) return Math.max(1, Math.round(st.holes.count));
   return Math.max(2, Math.floor((L - 30) / (+st.holes.pitch || 25.4)) + 1);
 }
+const wirePitch = st => (st.holes.wire === '2:1' ? 12.7 : 8.467);
 
 /* ---------- Textmessung ohne DOM: Breiten der PDF-Standardschrift Helvetica (1/1000 em) ---------- */
 const HELV = ' 278!278"355#556$556%889&667\'191(333)333*389+584,278-333.278/278:278;278<584=584>584?556@1015A667B667C722D722E667F611G778H722I278J500K667L556M833N722O778P667Q778R722S667T611U722V667W944X667Y667Z611[278\\278]278^469_556`333a556b556c500d556e556f278g556h556i222j222k500l222m833n556o556p556q556r333s500t278u556v500w722x500y500z500{334|260}334~584';
@@ -498,18 +516,31 @@ export function holeShapes(st, sc) {
 
 /* Atoma-Schnitt: schmaler Hals von der Kante, runder Kopf innen (Pilzform), als SVG-Pfad */
 export function holePaths(st, sc) {
-  const n = holeCount(st), pitch = +st.holes.pitch, e = +st.holes.edge, r = +st.holes.head / 2;
-  const hs = Math.min(+st.holes.slot, r * 1.9) / 2;
   const L = sc.edge === 'top' ? sc.W : sc.H;
-  const start = (L - (n - 1) * pitch) / 2;
-  const xj = e - Math.sqrt(Math.max(0, r * r - hs * hs));
   const P = (u, v) => sc.edge === 'left' ? [u, v] : sc.edge === 'right' ? [sc.W - u, v] : [v, u];
-  const sweep = sc.edge === 'left' ? 1 : 0;
   const f = ([x, y]) => `${r3(x)} ${r3(y)}`;
+  const n = holeCount(st);
+  const b = st.bind || 'atoma';
   const out = [];
-  for (let i = 0; i < n; i++) {
-    const a = start + i * pitch;
-    out.push(`M${f(P(0, a - hs))} L${f(P(xj, a - hs))} A${r3(r)} ${r3(r)} 0 1 ${sweep} ${f(P(xj, a + hs))} L${f(P(0, a + hs))}`);
+  const circle = (u, v, r) => { const [x, y] = P(u, v); out.push(`M${r3(x - r)} ${r3(y)} a${r3(r)} ${r3(r)} 0 1 0 ${r3(2 * r)} 0 a${r3(r)} ${r3(r)} 0 1 0 ${r3(-2 * r)} 0Z`); };
+  const rect = (u0, v0, du, dv) => { const pts = [P(u0, v0), P(u0 + du, v0), P(u0 + du, v0 + dv), P(u0, v0 + dv)]; out.push('M' + pts.map(f).join(' L') + 'Z'); };
+  if (b === 'atoma') {
+    const pitch = +st.holes.pitch, e = +st.holes.edge, r = +st.holes.head / 2;
+    const hs = Math.min(+st.holes.slot, r * 1.9) / 2;
+    const start = (L - (n - 1) * pitch) / 2;
+    const xj = e - Math.sqrt(Math.max(0, r * r - hs * hs));
+    const sweep = sc.edge === 'left' ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const a = start + i * pitch;
+      out.push(`M${f(P(0, a - hs))} L${f(P(xj, a - hs))} A${r3(r)} ${r3(r)} 0 1 ${sweep} ${f(P(xj, a + hs))} L${f(P(0, a + hs))}`);
+    }
+  } else if (b === 'wire') {
+    const pitch = wirePitch(st), w = st.holes.wire === '2:1' ? 5 : 3.5, h = st.holes.wire === '2:1' ? 4 : 3.5;
+    const start = (L - (n - 1) * pitch) / 2;
+    for (let i = 0; i < n; i++) rect(4.5 - h / 2, start + i * pitch - w / 2, h, w);
+  } else if (b === 'iso2' || b === 'iso4') {
+    const c = L / 2, pos = n === 4 ? [c - 120, c - 40, c + 40, c + 120] : [c - 40, c + 40];
+    pos.forEach(v => circle(12, v, 3));
   }
   return out;
 }
@@ -555,6 +586,10 @@ export function renderSvg(st, s, opts = {}) {
       const z = +st.holeZone;
       const zr = { left: [0, 0, z, H], right: [W - z, 0, z, H], top: [0, 0, W, z] }[sc.edge];
       if (opts.zoneTint !== false) svg += `<rect x="${zr[0]}" y="${zr[1]}" width="${zr[2]}" height="${zr[3]}" fill="#2f80ed" fill-opacity="0.06"/>`;
+      if (st.bind === 'glue') {
+        const g = 3, gr = { left: [0, 0, g, H], right: [W - g, 0, g, H], top: [0, 0, W, g] }[sc.edge];
+        svg += `<rect x="${gr[0]}" y="${gr[1]}" width="${gr[2]}" height="${gr[3]}" fill="#c3c9d1"/>`;
+      }
       svg += `<g fill="${opts.holeFill || '#eef0f3'}" stroke="#aab2bb" stroke-width="0.15">`;
       holePaths(st, sc).forEach(d => { svg += `<path d="${d}"/>`; });
       svg += '</g>';

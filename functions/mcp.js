@@ -1,8 +1,8 @@
 /* Öffentlicher MCP-Server (Streamable HTTP, zustandslos, ohne Anmeldung).
    Erstellt Notizblatt-Designs, rendert Vorschauen als SVG und liest Marken von Websites.
    Es wird nichts gespeichert: Jede Anfrage steht für sich. */
-import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, pageSize, holeCount, pageDesign, PATTERN_NAMES } from '../public/engine.js';
-import { PAPERS, quote, TIERS } from '../public/pricing.js';
+import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, pageSize, holeCount, pageDesign, PATTERN_NAMES, BINDINGS } from '../public/engine.js';
+import { PAPERS, quote, TIERS, BIND_COST } from '../public/pricing.js';
 import { extractBrand, resolveLogos, fetchImage, BrandError } from '../lib/brand.js';
 
 const SERVER = { name: 'bloqo', title: 'Bloqo', version: '1.0.0' };
@@ -14,10 +14,10 @@ const CORS = {
   'Access-Control-Expose-Headers': 'Mcp-Session-Id'
 };
 
-const INSTRUCTIONS = `Gestaltet Notizblätter für Discbound-Ringbücher, passend für Atoma (Firmengeschenke). Nichts wird gespeichert.
+const INSTRUCTIONS = `Gestaltet eigene Notizblöcke mit Logo (z. B. Firmengeschenke): Ringbuch mit Atoma- oder Discbound-System, Spirale, Abheftlochung, Abreißblock oder lose Blätter. Nichts wird gespeichert.
 Ablauf: Optional extract_brand mit der Website der Firma, dann create_design mit Vorlage, Texten, Farben und logo_url.
 create_design liefert einen Link zur Web-App, dort öffnet sich das Design und lässt sich als druckfertiges PDF exportieren.
-render_preview zeigt eine Seite als SVG. Die Löcher werden nie gedruckt, gelocht wird mit dem Atoma Locher.`;
+render_preview zeigt eine Seite als SVG. Löcher und Leimrand werden nie gedruckt, gebunden wird nach dem Druck.`;
 
 const designSchema = {
   type: 'object',
@@ -66,10 +66,12 @@ const TOOLS = [
   },
   {
     name: 'price_quote',
-    title: 'Richtpreis für Druck und Lochung',
-    description: 'Berechnet einen Richtpreis für gedruckte und mit dem Atoma Locher gelochte Blätter (privater Hobby-Service auf Anfrage). Mit Mengenrabatt, Versand in Deutschland und Aufschlüsselung.',
+    title: 'Richtpreis für Druck und Bindung',
+    description: 'Berechnet einen Richtpreis für gedruckte und gebundene Notizblöcke (privater Hobby-Service auf Anfrage): Atoma-Lochung, Abheftlochung, Abreißblock oder lose. Mit Mengenrabatt, Versand in Deutschland und Aufschlüsselung.',
     inputSchema: { type: 'object', properties: {
-      format: { type: 'string', enum: ['A4', 'A5', 'A6', 'A7'], default: 'A5' },
+      format: { type: 'string', enum: ['A4', 'A5', 'A6', 'A7', 'DL', 'Q100'], default: 'A5' },
+      bind: { type: 'string', enum: Object.keys(BIND_COST), default: 'atoma' },
+      blocks: { type: 'integer', minimum: 1, description: 'Anzahl Blöcke (wichtig für den Abreißblock)' },
       paper: { type: 'string', enum: Object.keys(PAPERS), default: 'premium100' },
       sheets: { type: 'integer', minimum: 1, description: 'Gesamtzahl der Blätter (alle Blöcke zusammen)' },
       cover_sheets: { type: 'integer', minimum: 0, default: 0, description: 'Davon Deckblätter auf Karton' },
@@ -100,9 +102,10 @@ const TOOLS = [
 
 const FIELD_DOCS = {
   name: 'Name des Designs (Dateiname beim Export)',
-  format: 'A4, A5, A6, A7 oder custom (dann customW/customH in mm). Der Atoma Locher kann offiziell A4, A5, A6.',
+  format: 'A4, A5, A6, A7, DL (99 x 210), Q100 (100 x 100) oder custom (dann customW/customH in mm).',
   orientation: 'portrait oder landscape',
-  binding: 'left: Lochung links, Rückseite rechts; top: Lochung oben',
+  bind: 'Bindung: atoma (Pilzschnitte, Atoma und Discbound), wire (Spirale), iso2 und iso4 (Abheftlochung), glue (Abreißblock, oben verleimt, meist einseitig), none (lose). Passende Werte für holeZone und back.on mit setzen: atoma 13, wire 12, iso 20, glue 7, none 0.',
+  binding: 'Bindekante: left (Rückseite rechts) oder top',
   holeZone: 'Freier Rand für die Löcher in mm',
   margin: 'Rand an den übrigen Seiten in mm',
   pattern: 'type: lined | grid | dots | todo | cornell | meeting | bujo-daily (Punktraster mit Zeichen-Legende) | bujo-week (7 Tagesfelder) | bujo-month (Tage 1 bis 31 plus Aufgaben) | bujo-habits (Habit-Tracker) | bujo-future (6 Monatsfelder) | blank; spacing in mm; color #rrggbb; weight Linienstärke mm; dot Punktgröße mm; marginLine/marginPos/marginColor für eine senkrechte Randlinie',
@@ -115,7 +118,7 @@ const FIELD_DOCS = {
   back: 'Rückseite: on (Lineatur gespiegelt), footer (Fußzeile auch hinten)',
   print: 'bleed Beschnitt mm, marks Schnittmarken',
   pages: 'Aufbau des Blocks als Liste von Bausteinen, z. B. [{"name":"","count":1,"header":false,"pattern":{"type":"cover"}},{"count":12,"pattern":{"type":"bujo-month"}},{"count":40,"pattern":{"type":"bujo-daily","spacing":5}}]. Jeder Baustein: count 1 bis 500, header true/false, pattern wie oben (type cover = Deckblatt mit großem Logo und Titel). Höchstens 12 Bausteine.',
-  holes: 'Nur Vorschau: autoCount, count, pitch (Abstand mm), edge (Lochmitte von Kante), head, slot'
+  holes: 'Nur Vorschau: für atoma autoCount, count, pitch (Abstand mm), edge, head, slot; für wire die Teilung wire 3:1 oder 2:1'
 };
 
 function origin(request) { const u = new URL(request.url); return u.origin; }
@@ -132,7 +135,7 @@ function summarize(d) {
   const pt0 = PATTERN_NAMES[d.pages[0].pattern.type];
   const pt = 'erster Baustein ' + pt0 + (d.pages[0].pattern.type !== 'blank' ? ` ${d.pages[0].pattern.spacing} mm` : '');
   const blk = d.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ');
-  return `${d.format === 'custom' ? `${W} x ${H} mm` : d.format} ${d.orientation === 'landscape' ? 'quer' : 'hoch'}, Block: ${blk}, ${pt}, Lochung ${d.binding === 'top' ? 'oben' : 'links'} (${holeCount(d)} Löcher), Kopf: ${d.header.on ? `"${d.header.title}"` : 'aus'}, Akzent ${d.accent}${d.back.on ? ', mit Rückseite' : ''}`;
+  return `${d.format === 'custom' ? `${W} x ${H} mm` : d.format} ${d.orientation === 'landscape' ? 'quer' : 'hoch'}, Block: ${blk}, ${pt}, Bindung ${BINDINGS[d.bind].name}${d.bind !== 'none' ? ` ${d.binding === 'top' ? 'oben' : 'links'}` : ''}${holeCount(d) ? ` (${holeCount(d)} Löcher)` : ''}, Kopf: ${d.header.on ? `"${d.header.title}"` : 'aus'}, Akzent ${d.accent}${d.back.on ? ', mit Rückseite' : ''}`;
 }
 
 async function logoForPreview(url) {
@@ -197,9 +200,9 @@ async function callTool(name, args, request) {
     }
 
     case 'price_quote': {
-      const q = quote({ format: args.format, paper: args.paper, sheets: args.sheets, coverSheets: args.cover_sheets, duplex: args.duplex !== false, shipping: args.shipping !== false });
+      const q = quote({ format: args.format, paper: args.paper, bind: args.bind, blocks: args.blocks, sheets: args.sheets, coverSheets: args.cover_sheets, duplex: args.duplex !== false, shipping: args.shipping !== false });
       const papers = Object.entries(PAPERS).map(([k, p]) => `${k}: ${p.name}, ${p.desc}`).join('\n');
-      return { content: [text(`Richtpreis: ${q.total.toFixed(2)} € (${q.sheets} Blatt ${q.format}, ${q.paper}, ${q.duplex ? 'beidseitig' : 'einseitig'}, Versand ${q.shipping.eur.toFixed(2)} € als ${q.shipping.name}). Pro Blatt ${q.perSheet.toFixed(2)} €, Aufschlag ${q.markupPct} % (${q.tier}). Mengenrabatt: Aufschlag ${TIERS.map(t => `${t.label} ${Math.round(t.markup * 100)} %`).join(', ')}. Kleinunternehmer, keine Umsatzsteuer. Bestellung nur auf Anfrage über die App (Schritt Fertig).\n\nPapiere:\n${papers}`)], structuredContent: q };
+      return { content: [text(`Richtpreis: ${q.total.toFixed(2)} € (${q.sheets} Blatt ${q.format}, ${q.paper}, ${q.bindLabel}, ${q.duplex ? 'beidseitig' : 'einseitig'}, Versand ${q.shipping.eur.toFixed(2)} € als ${q.shipping.name}). Pro Blatt ${q.perSheet.toFixed(2)} €, Aufschlag ${q.markupPct} % (${q.tier}). Mengenrabatt: Aufschlag ${TIERS.map(t => `${t.label} ${Math.round(t.markup * 100)} %`).join(', ')}. Kleinunternehmer, keine Umsatzsteuer. Bestellung nur auf Anfrage über die App (Schritt Fertig).\n\nPapiere:\n${papers}`)], structuredContent: q };
     }
 
     case 'render_preview': {

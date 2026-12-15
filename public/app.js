@@ -1,7 +1,7 @@
 /* Atoma Notizblatt Designer: Oberfläche und Exporte.
    Zwischenstand im localStorage dieses Browsers, Sicherung per JSON, Teilen per Link (#d=...). */
 import { PAPERS, quote, eur, TIERS, MIN_ORDER_SHEETS } from './pricing.js';
-import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES } from './engine.js';
+import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES, BINDINGS } from './engine.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
 
@@ -136,6 +136,7 @@ async function exportHomePdf() {
 
 async function exportCalibration() {
   const st = state;
+  if (st.bind !== 'atoma') { toast('Das Messblatt ist für den Atoma Locher gedacht. Bitte zuerst die Bindung Atoma wählen.'); return; }
   const { W, H } = pageSize(st);
   const doc = new MiniPDF('Messblatt');
   const pt = doc.painter(H);
@@ -344,14 +345,14 @@ const ORDER_KEY = 'atoma-notiz-order-v1';
 let order = (() => { try { return Object.assign({ paper: 'premium100', blocks: 5, perBlock: 50, shipping: true }, JSON.parse(localStorage.getItem(ORDER_KEY) || '{}')); } catch (e) { return { paper: 'premium100', blocks: 5, perBlock: 50, shipping: true }; } })();
 function orderQuote() {
   const covers = state.pages.filter(p => p.pattern.type === 'cover').reduce((a, p) => a + p.count, 0);
-  return quote({ format: state.format === 'custom' ? 'A5' : state.format, paper: order.paper, sheets: order.blocks * blockSheets(), coverSheets: order.blocks * covers, duplex: state.back.on, shipping: order.shipping });
+  return quote({ format: state.format === 'custom' ? 'A5' : state.format, paper: order.paper, sheets: order.blocks * blockSheets(), blocks: order.blocks, coverSheets: order.blocks * covers, duplex: state.back.on, bind: state.bind, shipping: order.shipping });
 }
 function orderBox() {
   const w = document.createElement('div'); w.className = 'order-box';
   const q = orderQuote();
   const custom = state.format === 'custom';
   w.innerHTML = `
-    <p class="mini">Ich drucke dein Design auf gutem Papier, schneide es und loche es mit dem Atoma Locher. Ein Hobby, kein Shop: Preise sind Richtwerte, die Bestellung läuft per Anfrage.</p>
+    <p class="mini">Ich drucke deinen Block auf gutem Papier, schneide ihn und binde ihn: ${q.bindLabel}. Ein Hobby, kein Shop: Preise sind Richtwerte, die Bestellung läuft per Anfrage.</p>
     <div class="fields order-fields">
       <label class="f full"><span>Papier</span><select data-k="paper">${Object.entries(PAPERS).map(([k, p]) => `<option value="${k}"${k === order.paper ? ' selected' : ''}>${p.name}: ${p.desc}</option>`).join('')}</select></label>
       <label class="f"><span>Anzahl Blöcke</span><input type="number" min="1" step="1" inputmode="numeric" data-k="blocks" value="${order.blocks}"></label>
@@ -366,7 +367,7 @@ function orderBox() {
       <details class="q-more"><summary>Wie sich der Preis zusammensetzt</summary>
         <div class="q-row"><span>Papier (${q.a4Sheets} A4-Bögen)</span><span>${eur(q.breakdown.material)}</span></div>
         <div class="q-row"><span>Druck</span><span>${eur(q.breakdown.print)}</span></div>
-        <div class="q-row"><span>Zeit: Einrichten, Schneiden, ${q.strokes} × Lochen (${q.minutes} Min.)</span><span>${eur(q.breakdown.labor)}</span></div>
+        <div class="q-row"><span>Zeit: Einrichten, Schneiden, Binden (${q.minutes} Min.)</span><span>${eur(q.breakdown.labor)}</span></div>
         <div class="q-row"><span>Verpackung</span><span>${eur(q.breakdown.packaging)}</span></div>
         <div class="q-row"><span>Aufschlag ${q.markupPct} % (${q.tier})</span><span>${eur(q.breakdown.markup)}</span></div>
         <p class="mini">Mengenrabatt: Der Aufschlag sinkt von ${Math.round(TIERS[0].markup * 100)} % auf ${Math.round(TIERS[TIERS.length - 1].markup * 100)} % ${TIERS[TIERS.length - 1].label.replace('ab ', 'ab ')}. Mindestens ${MIN_ORDER_SHEETS} Blatt. Kleinunternehmer, keine Umsatzsteuer.</p>
@@ -391,7 +392,7 @@ let askOpen = false;
 async function requestText() {
   const q = orderQuote();
   const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: hochgeladen, bitte als Datei nachreichen' : ''}`;
+  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nBindung: ${BINDINGS[state.bind].name}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: hochgeladen, bitte als Datei nachreichen' : ''}`;
   return { link, summary };
 }
 async function askPrint() { askOpen = !askOpen; buildPanel(); if (askOpen) { const f = document.querySelector('.ask-form input[name="name"]'); if (f) f.focus(); } }
@@ -429,16 +430,17 @@ const SEC = {};
 [
   { title: 'Marke von Website', open: true, fields: [{ type: 'brand' }] },
   {
-    title: 'Format und Lochrand', open: true, fields: [
+    title: 'Format und Bindung', open: true, fields: [
       { k: 'name', l: 'Name des Designs', type: 'text', full: true },
-      { k: 'format', l: 'Format', type: 'select', opts: [['A4', 'A4'], ['A5', 'A5'], ['A6', 'A6'], ['A7', 'A7 (Locher nicht offiziell)'], ['custom', 'Eigenes Maß']] },
+      { k: 'bind', l: 'Bindung', type: 'select', full: true, opts: Object.entries(BINDINGS).map(([k, b]) => [k, b.name]), onSet: v => { const b = BINDINGS[v]; state.holeZone = b.zone; state.back.on = b.back; state.binding = v === 'glue' ? 'top' : 'left'; } },
+      { k: 'format', l: 'Format', type: 'select', opts: [['A4', 'A4'], ['A5', 'A5'], ['A6', 'A6'], ['A7', 'A7'], ['DL', 'DIN lang (99 × 210)'], ['Q100', 'Quadrat 100 × 100'], ['custom', 'Eigenes Maß']] },
       { k: 'orientation', l: 'Ausrichtung', type: 'select', opts: [['portrait', 'Hochformat'], ['landscape', 'Querformat']] },
       { k: 'customW', l: 'Breite (mm)', type: 'number', step: 1, show: s => s.format === 'custom' },
       { k: 'customH', l: 'Höhe (mm)', type: 'number', step: 1, show: s => s.format === 'custom' },
-      { k: 'binding', l: 'Lochung', type: 'select', opts: [['left', 'Links'], ['top', 'Oben']] },
-      { k: 'holeZone', l: 'Lochrand (mm)', type: 'number', step: 0.5 },
+      { k: 'binding', l: 'Bindekante', type: 'select', opts: [['left', 'Links'], ['top', 'Oben']], show: s => s.bind !== 'none' },
+      { k: 'holeZone', l: 'Rand an der Bindung (mm)', type: 'number', step: 0.5, show: s => s.bind !== 'none' },
       { k: 'margin', l: 'Rand sonst (mm)', type: 'number', step: 0.5 },
-      { note: 'Im <b>Lochrand</b> wird nichts gedruckt außer Hintergrund und Farbkante. Bei Lochung links liegen die Löcher auf der Rückseite rechts.' }
+      { note: 'Am <b>Rand der Bindung</b> wird nichts gedruckt außer Hintergrund und Farbkante. Bei Bindung links liegt sie auf der Rückseite rechts. Atoma-Pilzschnitte mache ich selbst mit dem Locher, für Spirale und Abheftlochung reicht der Copyshop oder ein Bürolocher.' }
     ]
   },
   { title: 'Vorlage', fields: [{ k: '_preset', l: 'Stil übernehmen', type: 'preset', full: true }] },
@@ -505,13 +507,17 @@ const SEC = {};
   { title: 'Druck und Lochung auf Anfrage', fields: [{ type: 'order' }] },
   {
     title: 'Löcher (nur Vorschau)', fields: [
-      { k: 'holes.autoCount', l: 'Anzahl automatisch', type: 'check', full: true },
-      { k: 'holes.count', l: 'Anzahl', type: 'number', step: 1, show: s => !s.holes.autoCount },
-      { k: 'holes.pitch', l: 'Abstand Mitte zu Mitte (mm)', type: 'number', step: 0.1 },
-      { k: 'holes.edge', l: 'Lochmitte von Kante (mm)', type: 'number', step: 0.1 },
-      { k: 'holes.head', l: 'Lochdurchmesser (mm)', type: 'number', step: 0.1 },
-      { k: 'holes.slot', l: 'Schlitzbreite (mm)', type: 'number', step: 0.1 },
-      { note: 'Atoma veröffentlicht keine Lochmaße. Händler nennen 11 Ringe bei A4 und 8 bei A5. Die Werte hier sind Startwerte: <b>Messblatt</b> drucken (Menü Mehr), lochen, nachmessen und eintragen.' }
+      { k: 'holes.wire', l: 'Teilung der Spirale', type: 'select', full: true, opts: [['3:1', '3:1 (8,47 mm, bis etwa 14 mm Blockdicke)'], ['2:1', '2:1 (12,7 mm, für dicke Blöcke)']], show: s => s.bind === 'wire' },
+      { note: 'Abheftlochung nach ISO 838: Löcher mit 6 mm Durchmesser, 80 mm Abstand, Mitte 12 mm von der Kante.', show: s => s.bind === 'iso2' || s.bind === 'iso4' },
+      { note: 'Beim Abreißblock zeigt die Vorschau den Leimrand oben. Rückseite meist leer.', show: s => s.bind === 'glue' },
+      { note: 'Ohne Bindung gibt es keine Löcher.', show: s => s.bind === 'none' },
+      { k: 'holes.autoCount', l: 'Anzahl automatisch', type: 'check', full: true, show: s => s.bind === 'atoma' },
+      { k: 'holes.count', l: 'Anzahl', type: 'number', step: 1, show: s => s.bind === 'atoma' && !s.holes.autoCount },
+      { k: 'holes.pitch', l: 'Abstand Mitte zu Mitte (mm)', type: 'number', step: 0.1, show: s => s.bind === 'atoma' },
+      { k: 'holes.edge', l: 'Lochmitte von Kante (mm)', type: 'number', step: 0.1, show: s => s.bind === 'atoma' },
+      { k: 'holes.head', l: 'Lochdurchmesser (mm)', type: 'number', step: 0.1, show: s => s.bind === 'atoma' },
+      { k: 'holes.slot', l: 'Schlitzbreite (mm)', type: 'number', step: 0.1, show: s => s.bind === 'atoma' },
+      { show: s => s.bind === 'atoma', note: 'Atoma veröffentlicht keine Lochmaße. Händler nennen 11 Ringe bei A4 und 8 bei A5. Die Werte hier sind Startwerte: <b>Messblatt</b> drucken (Menü Mehr), lochen, nachmessen und eintragen.' }
     ]
   }
 ].forEach(x => { SEC[x.title] = x; });
@@ -523,7 +529,7 @@ SEC['Fertig'] = { title: 'Dein Block', open: true, fields: [{ type: 'summary' }]
 /* Ablauf in vier Schritten */
 const STEPS = [
   { name: 'Marke', hint: 'Logo, Farben, Kopf und Fuß gelten für alle Blätter.', secs: ['Marke von Website', 'Kopfzeile und Logo', 'Farben und Akzente', 'Fußzeile'] },
-  { name: 'Format', hint: 'Format, Lochung und Rückseite.', secs: ['Format und Lochrand', 'Rückseite und Druck', 'Löcher (nur Vorschau)'] },
+  { name: 'Format', hint: 'Format, Bindung und Rückseite.', secs: ['Format und Bindung', 'Rückseite und Druck', 'Löcher (nur Vorschau)'] },
   { name: 'Inhalt', hint: 'Stell den Block aus Bausteinen zusammen, jeder mit eigener Vorlage und Anzahl.', secs: ['Inhalt', 'Vorlage', 'Lineatur'] },
   { name: 'Fertig', hint: 'Prüfen, Druckdatei laden, Link teilen oder Druck anfragen.', secs: ['Fertig', 'Druck und Lochung auf Anfrage'] }
 ];
@@ -634,14 +640,14 @@ function pagesBox() {
   w.appendChild(nm);
   return w;
 }
-const totalText = () => `${blockSheets()} Blatt pro Block${state.back.on ? ', beidseitig' : ''}. Tipp: Atoma-Ringe in A5 fassen je nach Größe etwa 60 bis 180 Blatt.`;
+const totalText = () => `${blockSheets()} Blatt pro Block${state.back.on ? ', beidseitig' : ''}. Tipp: Ringe und Spiralen gibt es für etwa 60 bis 180 Blatt, Abreißblöcke haben meist 50 Blatt.`;
 function syncSideButtons() { document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.side === side)); }
 
 function summaryBox() {
   const w = document.createElement('div'); w.className = 'summary-box';
   const { W, H } = pageSize(state);
   w.innerHTML = `<ul class="sum">
-      <li><span>Format</span><b>${state.format === 'custom' ? `${W} × ${H} mm` : state.format} ${state.orientation === 'landscape' ? 'quer' : 'hoch'}, Lochung ${state.binding === 'top' ? 'oben' : 'links'}</b></li>
+      <li><span>Format und Bindung</span><b>${state.format === 'custom' ? `${W} × ${H} mm` : state.format} ${state.orientation === 'landscape' ? 'quer' : 'hoch'}, ${BINDINGS[state.bind].name}${state.bind !== 'none' ? `, ${state.binding === 'top' ? 'oben' : 'links'}` : ''}</b></li>
       <li><span>Blätter pro Block</span><b>${blockSheets()}${state.back.on ? ', beidseitig' : ''}</b></li>
       <li><span>Aufbau</span><b>${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}</b></li>
     </ul>
@@ -713,6 +719,7 @@ function field(f) {
     let val = f.type === 'check' ? inp.checked : inp.value;
     if (f.type === 'number') { val = parseFloat(String(val).replace(',', '.')); if (isNaN(val)) return; }
     set(f.k, val);
+    if (f.onSet) f.onSet(val);
     if (f.type === 'number' || f.type === 'color') { const s = sanitize(state).design; state = Object.assign(s, { logo: state.logo }); }
     if (f.k === 'back.on' || f.k === 'format') { /* Seitenzahl im Preis ändert sich */ }
     if (structural) buildPanel();
@@ -731,7 +738,7 @@ function update() {
   const { svg, sc } = renderSvg(pageDesign(state, sel), side, { bleed: showBleed, guides: true, holes: showHoles, measure });
   document.getElementById('preview').innerHTML = svg;
   const pg = curPage();
-  document.getElementById('info').textContent = `${sc.W} × ${sc.H} mm · ${holeCount(state)} Löcher · ${state.pages.length > 1 ? `Baustein ${sel + 1}/${state.pages.length}: ${pg.name || PATTERN_NAMES[pg.pattern.type]} · ` : ''}${blockSheets()} Blatt`;
+  document.getElementById('info').textContent = `${sc.W} × ${sc.H} mm · ${BINDINGS[state.bind].name}${holeCount(state) ? ` (${holeCount(state)} Löcher)` : ''} · ${state.pages.length > 1 ? `Baustein ${sel + 1}/${state.pages.length}: ${pg.name || PATTERN_NAMES[pg.pattern.type]} · ` : ''}${blockSheets()} Blatt`;
   renderStrip();
   save();
 }

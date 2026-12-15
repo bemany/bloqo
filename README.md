@@ -1,6 +1,6 @@
-# Bloqo: Notizblatt Designer
+# Bloqo: eigene Notizblöcke mit Logo
 
-Eigene Notizblätter gestalten, passend für [Atoma](https://www.atoma.be)-Ringbücher und andere Discbound-Systeme, zum Beispiel als Firmengeschenk, und als druckfertiges PDF exportieren.
+Eigene Notizblöcke gestalten, zum Beispiel als Firmengeschenk, und als druckfertiges PDF exportieren: als Einlage für Ringbücher mit [Atoma](https://www.atoma.be)- oder Discbound-System, Spiralblock, abheftgelocht, als Abreißblock oder lose Blätter.
 
 **Live:** https://bloqo.de
 
@@ -12,8 +12,8 @@ Eigene Notizblätter gestalten, passend für [Atoma](https://www.atoma.be)-Ringb
 - **Block aus Bausteinen:** z. B. 1 Deckblatt, 12 Monatsseiten, 40 Tagesseiten; jede Lineatur mit eigener Anzahl, Reihenfolge frei
 - **Druck und Lochung auf Anfrage:** Preisrechner mit Papierwahl und Mengenrabatt (`public/pricing.js`), Anfrage mit Design-Link
 - **Marke von Website:** Adresse eintragen, die App liest Logo, Farben und Schriften aus
-- **Formate:** A4, A5, A6, A7 oder eigenes Maß, Hoch- oder Querformat
-- **Lochung:** links oder oben; die Rückseite wird gespiegelt, damit die Löcher dort rechts liegen
+- **Formate:** A4, A5, A6, A7, DIN lang, Quadrat 100 × 100 oder eigenes Maß, Hoch- oder Querformat
+- **Bindungen:** Atoma und Discbound (Pilzschnitte), Spirale (Wire-O 3:1 und 2:1), Abheftlochung 2- und 4-fach (ISO 838), Abreißblock (verleimt), lose; Bindekante links oder oben, Rückseite gespiegelt
 - **Lineatur:** liniert, kariert, Punktraster, To-do, Cornell, Besprechung, blanko
 - **Bullet Journal:** Tagesseite mit Zeichen-Legende, Woche, Monat, Habit-Tracker, Future Log
 - **Gestaltung:** Logo, Titel, Untertitel, Datumsfeld, Fußzeile, Akzentfarbe, Farbkante, Papierton, Logo als Wasserzeichen
@@ -51,7 +51,7 @@ Drei kleine Cloudflare Pages Functions arbeiten ohne Speicher: `/api/brand` lies
 
 ## Löcher
 
-Die Löcher werden **nicht gedruckt**. Die App hält an der Bindekante einen Lochrand frei und blendet die Löcher nur in der Vorschau ein. Gelocht wird nach dem Druck mit dem Atoma Locher an der Anschlagschiene.
+Löcher und Leimrand werden **nicht gedruckt**. Die App hält an der Bindekante einen Lochrand frei und blendet die Löcher nur in der Vorschau ein. Gelocht wird nach dem Druck mit dem Atoma Locher an der Anschlagschiene.
 
 Atoma veröffentlicht keine Lochmaße. Die Startwerte (11 Löcher bei A4, 8 bei A5, 25,4 mm Abstand) sind Schätzwerte. Genauer geht es so: Messblatt drucken, lochen, nachmessen und die Werte unter „Löcher“ eintragen.
 

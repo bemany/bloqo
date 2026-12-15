@@ -1,7 +1,7 @@
 {
   "name": "Bloqo",
   "short_name": "Bloqo",
-  "description": "Notizblätter mit Logo gestalten, passend für Atoma-Ringbücher, und als PDF drucken.",
+  "description": "Eigene Notizblöcke mit Logo gestalten und als PDF drucken.",
   "lang": "de",
   "start_url": "/app/",
   "scope": "/",
