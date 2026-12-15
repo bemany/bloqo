@@ -564,7 +564,7 @@ function stepDone(c) {
         <input name="note" placeholder="Nachricht, z. B. Wunschtermin (optional)" maxlength="2000">
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
         <button class="primary" ${order.sending ? 'disabled' : ''}>${order.sending ? 'Sende …' : 'Unverbindlich anfragen'}</button>
-        <p class="fine">Logo und Druckdatei gehen automatisch mit. Ringe und Umschlag nicht enthalten. Alle Preise zzgl. 19 % USt.</p>
+        <p class="fine">Logo und Druckdatei gehen automatisch mit. Ringe und Umschlag nicht enthalten. Alle Preise zzgl. 19 % USt. <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutz</a> · <a href="/impressum/" target="_blank" rel="noopener">Impressum</a></p>
       </form>`}
     </div>
     <div class="choice slim"><h3>Selbst drucken</h3><div class="btns"><button type="button" id="pdf1">PDF Druckerei</button><button type="button" id="pdf2">PDF zu Hause (A4)</button><button type="button" id="share">Link teilen</button></div></div>`));
