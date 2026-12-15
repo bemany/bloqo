@@ -149,7 +149,7 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
   .info{display:none}
   .preview{flex:none; min-height:0; height:38vh; height:38dvh}
   .preview svg{height:100%; width:auto; max-width:100%}
-  .strip{flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; margin-top:6px}
+  .strip{display:none !important}
   .thumb{flex:none; width:40px}
   .steps{top:0}
   .hint{display:none}
@@ -168,3 +168,25 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
   .chk{font-size:13px}
 }
 .brand .wordmark{align-self:flex-start; height:22px; width:auto; display:block}
+
+/* Vorlagen-Karten */
+.recipes{display:grid; grid-template-columns:1fr 1fr; gap:10px; grid-column:1/-1}
+.recipe{display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; padding:8px; border-radius:10px}
+.recipe.on{border-color:var(--acc); box-shadow:0 0 0 2px rgba(31,58,95,.18)}
+.recipe .thumbwrap{width:100%; aspect-ratio:1/1.15; display:flex; align-items:center; justify-content:center; background:#f3f4f6; border-radius:6px; padding:6px}
+.recipe .thumbwrap svg{max-width:100%; max-height:100%; width:auto; height:100%; filter:drop-shadow(0 2px 5px rgba(0,0,0,.15))}
+.recipe b{font-size:13px}
+.recipe small{font-size:11px; color:var(--mute); line-height:1.3}
+/* Segmente, Regler, Farbpunkte */
+.segs{display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+.segs button{flex:1; border:0; border-radius:0; padding:8px 4px}
+.segs button.on{background:var(--acc); color:#fff}
+.f.range span em{font-style:normal; color:var(--ink); font-weight:600; float:right}
+.f.range input{width:100%; accent-color:var(--acc)}
+.swatch-row{display:flex; gap:8px; flex-wrap:wrap}
+.dot{width:30px; height:30px; border-radius:50%; padding:0; border:2px solid #fff; box-shadow:0 0 0 1px var(--line)}
+.dot.on{box-shadow:0 0 0 2px var(--acc)}
+.warn{font-size:13px; color:#8a4b00; background:#fff4e5; border-radius:6px; padding:8px 10px; margin:8px 0 0}
+.logo-grid button.on{border-color:var(--acc); box-shadow:0 0 0 2px rgba(31,58,95,.18)}
+.logo-grid button.darkbg{background:#1d232b}
+@media (max-width:420px){ .recipes{grid-template-columns:1fr 1fr} }

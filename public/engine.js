@@ -11,8 +11,8 @@ export const DEFAULTS = {
   bind: 'atoma', binding: 'left', holeZone: 13, margin: 8,
   pattern: { type: 'lined', spacing: 7, color: '#b9c2cc', weight: 0.2, dot: 0.5, marginLine: false, marginPos: 20, marginColor: '#e0a3a3' },
   header: {
-    on: true, height: 18, title: 'Firmenname', subtitle: 'Notizen', font: 'sans', bold: true,
-    titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22,
+    on: true, height: 18, title: 'Firmenname', subtitle: '', font: 'sans', bold: true,
+    titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22, logoH: 12,
     dateLabel: 'Datum', rule: true
   },
   logo: null, // {src, w, h}
@@ -60,7 +60,7 @@ export const ENUMS = {
   'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
   'header.font': ['sans', 'serif', 'mono'],
   'header.align': ['left', 'center', 'right'],
-  'header.logoPos': ['left', 'right'],
+  'header.logoPos': ['left', 'center', 'right'],
   'footer.align': ['left', 'center', 'right'],
   'band.pos': ['none', 'binding', 'outer', 'top']
 };
@@ -68,7 +68,7 @@ export const ENUMS = {
 const NUMS = {
   customW: [30, 420], customH: [30, 420], holeZone: [0, 40], margin: [0, 40],
   'pattern.spacing': [2, 30], 'pattern.weight': [0.05, 2], 'pattern.dot': [0.1, 3], 'pattern.marginPos': [0, 100],
-  'header.height': [6, 80], 'header.titleSize': [4, 60], 'header.subSize': [4, 40], 'header.logoW': [5, 150],
+  'header.height': [6, 80], 'header.titleSize': [4, 60], 'header.subSize': [4, 40], 'header.logoW': [5, 150], 'header.logoH': [4, 40],
   'footer.size': [4, 30], 'band.width': [0, 40], 'watermark.opacity': [0, 1], 'watermark.size': [5, 100],
   'print.bleed': [0, 10], 'holes.count': [1, 40], 'holes.pitch': [3, 60], 'holes.edge': [1, 30], 'holes.head': [1, 20], 'holes.slot': [0.5, 15]
 };
@@ -128,6 +128,7 @@ export function sanitize(input, base) {
   const srcPages = Array.isArray(input && input.pages) ? input.pages.slice(0, 12) : [];
   out.pages = srcPages.map(pg => sanitizePage(pg, out.pattern, warnings)).filter(Boolean);
   if (!out.pages.length) out.pages = [{ name: '', count: 50, header: true, pattern: clone(out.pattern) }];
+  out.recipe = typeof d.recipe === 'string' && /^[a-z-]{1,20}$/.test(d.recipe) ? d.recipe : '';
   out.logo = null;
   const lg = d.logo;
   if (lg && typeof lg.src === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(lg.src) && lg.src.length < 12e6 && +lg.w > 0 && +lg.h > 0) {
@@ -269,41 +270,47 @@ export function buildScene(st, s, bleed, measure) {
     out.push({ t: 'line', x1: x0 + cw * 0.4, y1: by + 2, x2: x0 + cw * 0.6, y2: by + 2, c: st.accent, w: 0.5 });
   }
   if (s === 'front' && h.on && !isCover) {
-    const hh = +h.height;
+    // Kopf: Höhe ergibt sich aus Logo und Text, Logo in fester Größe (logoH in mm)
     const tf = h.font + (h.bold ? '-b' : '');
     const sf = h.font;
-    let tx0 = x0, tx1 = x1;
     const hasLogo = st.logo && st.logo.src;
+    const center = h.logoPos === 'center';
+    let lw2 = 0, lh2 = 0;
     if (hasLogo) {
-      const maxH = hh - 3, maxW = +h.logoW;
-      let lw2 = maxW, lh2 = lw2 * st.logo.h / st.logo.w;
-      if (lh2 > maxH) { lh2 = maxH; lw2 = lh2 * st.logo.w / st.logo.h; }
-      const ly = y0 + (hh - 1 - lh2) / 2;
-      const lx = h.logoPos === 'right' ? x1 - lw2 : x0;
-      out.push({ t: 'image', key: 'logo', src: st.logo.src, x: lx, y: ly, w: lw2, h: lh2 });
-      if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4;
+      lh2 = +h.logoH || 12; lw2 = lh2 * st.logo.w / st.logo.h;
+      const maxLW = cw * (center ? 0.8 : 0.6);
+      if (lw2 > maxLW) { lw2 = maxLW; lh2 = lw2 * st.logo.h / st.logo.w; }
     }
-    if (h.dateLabel && h.align !== 'right') {
-      const ds = 7, lab = h.dateLabel + ':';
-      const dateW = measure(lab, ds, 'sans') + 2 + 26;
-      const dxEnd = h.logoPos === 'right' && hasLogo ? tx1 : x1;
-      const by = y0 + hh - 3;
-      out.push({ t: 'text', s: lab, x: dxEnd - dateW, y: by, size: ds, font: 'sans', c: h.color });
-      out.push({ t: 'line', x1: dxEnd - 26, y1: by + 0.6, x2: dxEnd, y2: by + 0.6, c: lc, w: 0.2 });
-      tx1 = Math.min(tx1, dxEnd - dateW - 4);
-    }
-    const avail = Math.max(10, tx1 - tx0);
+    const dateOn = !!h.dateLabel && h.align !== 'right';
+    const ds = 7, lab = (h.dateLabel || '') + ':', dateW = dateOn ? measure(lab, ds, 'sans') + 2 + 26 : 0;
+    const textCol = center ? cw : Math.max(10, cw - (hasLogo ? lw2 + 4 : 0) - (dateOn ? dateW + 4 : 0));
     const lines = [];
-    if (h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, avail), size: +h.titleSize, font: tf });
-    if (h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, avail), size: +h.subSize, font: sf });
-    const totalH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
-    let by = y0 + (hh - 1 - totalH) / 2;
+    if (h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
+    if (h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
+    const textH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
+    const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn && !lines.length ? 6 : 0)) + 4
+                      : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4;
+    let tx0 = x0, tx1 = x1;
+    if (hasLogo) {
+      const ly = center ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
+      const lx = center ? x0 + (cw - lw2) / 2 : h.logoPos === 'right' ? x1 - lw2 : x0;
+      out.push({ t: 'image', key: 'logo', src: st.logo.src, x: lx, y: ly, w: lw2, h: lh2 });
+      if (!center) { if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4; }
+    }
+    if (dateOn) {
+      const dxEnd = h.logoPos === 'right' && hasLogo ? tx1 : x1;
+      const byD = y0 + hh - 2.5;
+      out.push({ t: 'text', s: lab, x: dxEnd - dateW, y: byD, size: ds, font: 'sans', c: h.color });
+      out.push({ t: 'line', x1: dxEnd - 26, y1: byD + 0.6, x2: dxEnd, y2: byD + 0.6, c: lc, w: 0.2 });
+      if (!center) tx1 = Math.min(tx1, dxEnd - dateW - 4);
+    }
+    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : y0 + (hh - 1 - textH) / 2;
     for (const l of lines) {
       by += l.size * MM * 0.95;
       const w = measure(l.s, l.size, l.font);
       let x = tx0;
-      if (h.align === 'center') x = x0 + (cw - w) / 2;
-      if (h.align === 'right') x = tx1 - w;
+      if (center || h.align === 'center') x = x0 + (cw - w) / 2;
+      else if (h.align === 'right') x = tx1 - w;
       out.push({ t: 'text', s: l.s, x, y: by, size: l.size, font: l.font, c: h.color });
       by += l.size * MM * 0.2;
     }
@@ -619,4 +626,43 @@ export async function decodeShare(token) {
   const raw = await pipe(unb64url(token), new DecompressionStream('deflate-raw'));
   if (raw.length > 200000) throw new Error('Link zu groß');
   return sanitize(JSON.parse(new TextDecoder().decode(raw)));
+}
+
+/* ---------- Rezepte: fertige Blöcke nach bewährten Mustern ---------- */
+const PAT = {
+  lined: { type: 'lined', spacing: 7, color: '#b9c2cc', weight: 0.2 },
+  dots: { type: 'dots', spacing: 5, color: '#9aa4ae', dot: 0.5 },
+  grid: { type: 'grid', spacing: 5, color: '#c9d1da', weight: 0.15 },
+  todo: { type: 'todo', spacing: 8, color: '#b9c2cc', weight: 0.2 },
+  meeting: { type: 'meeting', spacing: 7, color: '#b9c2cc', weight: 0.2 },
+  cornell: { type: 'cornell', spacing: 7, color: '#b9c2cc', weight: 0.2 },
+  cover: { type: 'cover' },
+  'bujo-daily': { type: 'bujo-daily', spacing: 5, color: '#9aa4ae', dot: 0.5 },
+  'bujo-week': { type: 'bujo-week', spacing: 5, color: '#9aa4ae', dot: 0.5 },
+  'bujo-month': { type: 'bujo-month', spacing: 5, color: '#b9c2cc', weight: 0.15, dot: 0.5 },
+  'bujo-habits': { type: 'bujo-habits', spacing: 6, color: '#c9d1da', weight: 0.15 },
+  'bujo-future': { type: 'bujo-future', spacing: 5, color: '#9aa4ae', dot: 0.5 },
+  blank: { type: 'blank' }
+};
+export const patternFor = type => clone(PAT[type] || { type });
+const pg = (count, type, header = true) => ({ name: '', count, header: type === 'cover' ? false : header, pattern: patternFor(type) });
+const GLUE = { bind: 'glue', binding: 'top', holeZone: 7, back: { on: false } };
+export const RECIPES = [
+  { id: 'notizblock', name: 'Klassischer Notizblock', desc: 'A5 Abreißblock, 50 Blatt liniert, Logo oben', set: { format: 'A5', ...GLUE, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'lined')] },
+  { id: 'meeting', name: 'Meeting-Block', desc: 'A4 Abreißblock mit Thema, Teilnehmern und nächsten Schritten', set: { format: 'A4', ...GLUE, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'meeting')] },
+  { id: 'todo', name: 'To-do-Block', desc: 'A6 Abreißblock mit Kästchen für den Schreibtisch', set: { format: 'A6', ...GLUE, header: { dateLabel: '', rule: true } }, pages: [pg(50, 'todo')] },
+  { id: 'ideen', name: 'Ideenbuch', desc: 'A5 Ringbuch, Deckblatt und 80 Blatt Punktraster', set: { format: 'A5', bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true }, header: { dateLabel: '', rule: false } }, pages: [pg(1, 'cover'), pg(80, 'dots')] },
+  { id: 'bujo', name: 'Bullet Journal', desc: 'A5 Ringbuch: Future Log, 12 Monate, Habit-Tracker, 60 Tagesseiten', set: { format: 'A5', bind: 'atoma', binding: 'left', holeZone: 13, back: { on: true }, header: { dateLabel: 'Datum', rule: false } }, pages: [pg(1, 'cover'), pg(2, 'bujo-future'), pg(12, 'bujo-month'), pg(12, 'bujo-habits'), pg(60, 'bujo-daily')] },
+  { id: 'woche', name: 'Wochenplaner', desc: 'A5 Spiralbindung, Deckblatt und 52 Wochenseiten', set: { format: 'A5', bind: 'wire', binding: 'left', holeZone: 12, back: { on: true }, header: { dateLabel: 'Woche', rule: false } }, pages: [pg(1, 'cover'), pg(52, 'bujo-week')] },
+  { id: 'lernen', name: 'Lernblock', desc: 'A4 abheftgelocht, Cornell-Methode mit Stichwortspalte', set: { format: 'A4', bind: 'iso4', binding: 'left', holeZone: 20, back: { on: true }, header: { dateLabel: 'Datum', rule: true } }, pages: [pg(50, 'cornell')] },
+  { id: 'frei', name: 'Selbst zusammenstellen', desc: 'Liniert als Start, Format, Bindung und Seiten frei wählen', set: { format: 'A5', bind: 'none', binding: 'left', holeZone: 0, back: { on: true } }, pages: [pg(50, 'lined')] }
+];
+/* Rezept auf ein Design anwenden: Marke bleibt, Format, Bindung und Seiten kommen aus dem Rezept */
+export function applyRecipe(st, id) {
+  const r = RECIPES.find(x => x.id === id);
+  if (!r) return st;
+  const logo = st.logo;
+  const out = sanitize(Object.assign(merge(st, r.set), { pages: clone(r.pages), recipe: id })).design;
+  out.logo = logo; out.recipe = id;
+  return out;
 }

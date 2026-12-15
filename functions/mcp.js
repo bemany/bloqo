@@ -1,7 +1,7 @@
 /* Öffentlicher MCP-Server (Streamable HTTP, zustandslos, ohne Anmeldung).
    Erstellt Notizblatt-Designs, rendert Vorschauen als SVG und liest Marken von Websites.
    Es wird nichts gespeichert: Jede Anfrage steht für sich. */
-import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, pageSize, holeCount, pageDesign, PATTERN_NAMES, BINDINGS } from '../public/engine.js';
+import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, pageSize, holeCount, pageDesign, PATTERN_NAMES, BINDINGS, RECIPES, applyRecipe } from '../public/engine.js';
 import { PAPERS, quote, TIERS, BIND_COST } from '../public/pricing.js';
 import { extractBrand, resolveLogos, fetchImage, BrandError } from '../lib/brand.js';
 
@@ -15,7 +15,7 @@ const CORS = {
 };
 
 const INSTRUCTIONS = `Gestaltet eigene Notizblöcke mit Logo (z. B. Firmengeschenke): Ringbuch mit Atoma- oder Discbound-System, Spirale, Abheftlochung, Abreißblock oder lose Blätter. Nichts wird gespeichert.
-Ablauf: Optional extract_brand mit der Website der Firma, dann create_design mit Vorlage, Texten, Farben und logo_url.
+Ablauf: Optional extract_brand mit der Website der Firma, dann create_design mit recipe (z. B. notizblock, meeting, bujo), Farben und logo_url. Wenn ein Logo genutzt wird, header.title leer lassen, das Logo zeigt den Namen.
 create_design liefert einen Link zur Web-App, dort öffnet sich das Design und lässt sich als druckfertiges PDF exportieren.
 render_preview zeigt eine Seite als SVG. Löcher und Leimrand werden nie gedruckt, gebunden wird nach dem Druck.`;
 
@@ -29,7 +29,7 @@ const TOOLS = [
   {
     name: 'list_presets',
     title: 'Vorlagen auflisten',
-    description: 'Listet die fertigen Stilvorlagen (Lineatur, Farbkante, Kopf) mit kurzer Beschreibung.',
+    description: 'Listet die Rezepte (fertige Blöcke wie Notizblock, Meeting-Block, Bullet Journal) und die Lineatur-Vorlagen.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false }
   },
@@ -54,7 +54,8 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        preset: { type: 'string', enum: Object.keys(PRESETS), description: 'Optionale Stilvorlage als Ausgangspunkt' },
+        recipe: { type: 'string', enum: RECIPES.map(r => r.id), description: 'Fertiger Block nach bewährtem Muster: ' + RECIPES.map(r => `${r.id} (${r.name}: ${r.desc})`).join('; ') },
+        preset: { type: 'string', enum: Object.keys(PRESETS), description: 'Optionale Lineatur-Vorlage für den ersten Baustein' },
         design: designSchema,
         base_design: { type: 'object', description: 'Optional: ein vorhandenes Design (z. B. aus der App heruntergeladen), auf das preset und design angewendet werden', additionalProperties: true },
         logo_url: { type: 'string', description: 'Optional: öffentliche Bild-URL des Logos (PNG, JPG, WebP, GIF, SVG), z. B. aus extract_brand' },
@@ -147,6 +148,10 @@ async function logoForPreview(url) {
 
 function buildDesign(args) {
   let base = args.base_design && typeof args.base_design === 'object' ? sanitize(args.base_design).design : DEFAULTS;
+  if (args.recipe) {
+    if (!RECIPES.some(r => r.id === args.recipe)) throw new BrandError(`Unbekanntes Rezept "${args.recipe}". Verfügbar: ${RECIPES.map(r => r.id).join(', ')}`);
+    base = applyRecipe(base, args.recipe);
+  }
   if (args.preset) {
     if (!PRESETS[args.preset]) throw new BrandError(`Unbekannte Vorlage "${args.preset}". Verfügbar: ${Object.keys(PRESETS).join(', ')}`);
     base = merge(base, PRESETS[args.preset].v);
@@ -162,7 +167,7 @@ async function callTool(name, args, request) {
   args = args || {};
   switch (name) {
     case 'list_presets':
-      return { content: [text(Object.entries(PRESETS).map(([k, p]) => `- ${k}: ${p.d}`).join('\n'))] };
+      return { content: [text('Rezepte (ganze Blöcke, Parameter recipe):\n' + RECIPES.map(r => `- ${r.id}: ${r.name}, ${r.desc}`).join('\n') + '\n\nLineatur-Vorlagen (Parameter preset):\n' + Object.entries(PRESETS).map(([k, p]) => `- ${k}: ${p.d}`).join('\n'))] };
 
     case 'get_design_options':
       return { content: [text(JSON.stringify({ felder: FIELD_DOCS, erlaubteWerte: ENUMS, standard: { ...DEFAULTS, logo: null } }, null, 2))] };
@@ -176,7 +181,7 @@ async function callTool(name, args, request) {
         design: {
           name: `Notizblatt ${brand.name}`.slice(0, 80),
           accent: s.accent || undefined,
-          header: { title: s.title, subtitle: 'Notizen', font: s.font, color: s.text || s.accent || undefined },
+          header: { title: logos.length ? '' : s.title, subtitle: '', font: s.font, color: s.text || s.accent || undefined },
           footer: { text: s.footer }
         }
       };

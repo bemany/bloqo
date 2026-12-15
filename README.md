@@ -8,7 +8,8 @@ Eigene Notizblöcke gestalten, zum Beispiel als Firmengeschenk, und als druckfer
 
 ## Was die App kann
 
-- **Ablauf in vier Schritten:** Marke, Format, Inhalt, Fertig
+- **Ablauf in drei Schritten:** Marke (Website eintragen, Logo und Farbe werden direkt übernommen), Block (fertige Rezepte nach bewährten Mustern), Fertig
+- **Rezepte:** Klassischer Notizblock, Meeting-Block, To-do-Block, Ideenbuch, Bullet Journal, Wochenplaner, Lernblock, frei
 - **Block aus Bausteinen:** z. B. 1 Deckblatt, 12 Monatsseiten, 40 Tagesseiten; jede Lineatur mit eigener Anzahl, Reihenfolge frei
 - **Druck und Lochung auf Anfrage:** Preisrechner mit Papierwahl und Mengenrabatt (`public/pricing.js`), Anfrage mit Design-Link
 - **Marke von Website:** Adresse eintragen, die App liest Logo, Farben und Schriften aus
@@ -35,7 +36,7 @@ Eigene Notizblöcke gestalten, zum Beispiel als Firmengeschenk, und als druckfer
 | `list_presets` | Stilvorlagen auflisten |
 | `get_design_options` | alle Felder mit Standardwerten und erlaubten Werten |
 | `extract_brand` | Logo-Kandidaten, Farben und Schriften einer Website |
-| `create_design` | geprüftes Design aus Vorlage und Änderungen, mit Link zur App und JSON |
+| `create_design` | geprüftes Design aus Rezept, Vorlage und Änderungen, mit Link zur App und JSON |
 | `price_quote` | Richtpreis für Druck und Lochung auf Anfrage |
 | `render_preview` | Vorder- oder Rückseite eines Bausteins als SVG |
 

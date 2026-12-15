@@ -1,11 +1,11 @@
 /* Atoma Notizblatt Designer: Oberfläche und Exporte.
    Zwischenstand im localStorage dieses Browsers, Sicherung per JSON, Teilen per Link (#d=...). */
 import { PAPERS, quote, eur, TIERS, MIN_ORDER_SHEETS } from './pricing.js';
-import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES, BINDINGS } from './engine.js';
+import { DEFAULTS, PRESETS, FAMILY, MM, clone, merge, sanitize, pageSize, holeCount, buildScene, renderSvg, encodeShare, decodeShare, pageDesign, sheetList, PATTERN_NAMES, BINDINGS, RECIPES, applyRecipe, patternFor } from './engine.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
 
-let state = load() || sanitize(DEFAULTS).design;
+let state = load() || applyRecipe(sanitize(DEFAULTS).design, 'notizblock');
 let side = 'front';
 let sel = 0;   // gewählter Baustein
 let step = 0;  // Schritt im Ablauf
@@ -230,6 +230,7 @@ const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(
 
 async function setLogoFromDataUrl(dataUrl, hint) {
   state.logo = await normalizeLogo(dataUrl, hint);
+  if (state.header.title === DEFAULTS.header.title) state.header.title = '';
   buildPanel(); update();
 }
 function loadLogoFile(file) {
@@ -249,93 +250,144 @@ function svgToDataUrl(svg) {
 }
 
 /* ---------- Marke von Website ---------- */
+let brandErr = '';
+/* Logo im Browser auswerten: hell (für dunklen Grund), Foto, Hauptfarbe */
+function analyzeLogo(dataUrl) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const k = 96 / Math.max(img.naturalWidth || 96, img.naturalHeight || 96, 1);
+      const w = Math.max(1, Math.round((img.naturalWidth || 96) * k)), h = Math.max(1, Math.round((img.naturalHeight || 96) * k));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+      let d; try { d = ctx.getImageData(0, 0, w, h).data; } catch (e) { res({}); return; }
+      let n = 0, lum = 0, white = 0; const buckets = {}; let dark = null, darkL = 1;
+      const seen = new Set();
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+        n++; const L0 = 0.2126 * r + 0.7152 * g + 0.0722 * b; lum += L0; if (L0 > 0.93) white++;
+        seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4));
+        if (l < darkL && l < 0.35) { darkL = l; dark = [d[i], d[i + 1], d[i + 2]]; }
+        if (sat > 0.35 && l > 0.18 && l < 0.82) {
+          let hue = 0; const dd = mx - mn;
+          if (mx === r) hue = ((g - b) / dd) % 6; else if (mx === g) hue = (b - r) / dd + 2; else hue = (r - g) / dd + 4;
+          const key = Math.round(((hue * 60 + 360) % 360) / 20);
+          const bk = buckets[key] || (buckets[key] = { n: 0, r: 0, g: 0, b: 0 });
+          bk.n++; bk.r += d[i]; bk.g += d[i + 1]; bk.b += d[i + 2];
+        }
+      }
+      const hex = c3 => '#' + c3.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+      const top = Object.values(buckets).sort((x, y) => y.n - x.n)[0];
+      const coverage = n / (w * h);
+      res({
+        light: n > 0 && lum / n > 0.86,
+        whiteShare: n ? white / n : 0,
+        photo: coverage > 0.96 && seen.size > 900,
+        accent: top && top.n > n * 0.06 ? hex([top.r / top.n, top.g / top.n, top.b / top.n]) : null,
+        dark: dark ? hex(dark) : null,
+        aspect: (img.naturalWidth || 1) / (img.naturalHeight || 1)
+      });
+    };
+    img.onerror = () => res({ broken: true });
+    img.src = dataUrl;
+  });
+}
+async function candidateData(l) {
+  if (l.data) return l.data;
+  if (l.inline) return (l.data = svgToDataUrl(l.inline));
+  const r = await fetch('/api/image?url=' + encodeURIComponent(l.url));
+  if (!r.ok) throw new Error('Bild nicht ladbar');
+  return (l.data = await blobToDataUrl(await r.blob()));
+}
 async function analyzeBrand(url) {
   if (!url.trim()) { toast('Bitte eine Website eintragen.'); return; }
-  brandBusy = true; brand = null; buildPanel();
+  brandBusy = true; brand = null; brandErr = ''; buildPanel();
   try {
     const res = await fetch('/api/brand?url=' + encodeURIComponent(url.trim()));
     const data = await res.json().catch(() => ({ error: 'Antwort nicht lesbar' }));
     if (!res.ok || data.error) throw new Error(data.error || 'Fehler ' + res.status);
+    // Logos im Browser prüfen und sortieren: echte Logos vor hellen Varianten und Fotos
+    await Promise.all(data.logos.map(async l => { try { l.info = await analyzeLogo(await candidateData(l)); } catch (e) { l.info = { broken: true }; } }));
+    data.logos = data.logos.filter(l => !l.info.broken)
+      .map(l => Object.assign(l, { rank: (l.score || 0) - (l.info.light ? 20 : 0) - (l.info.photo ? 15 : 0) - (l.info.whiteShare > 0.05 ? 3 : 0) + (l.info.dark ? 1 : 0) - (l.info.aspect > 4 && l.info.accent && l.info.dark ? 2 : 0) + Math.min(3, Math.log2(Math.max(1, l.w * l.h / 20000))) }))
+      .sort((a, b) => b.rank - a.rank);
     brand = data;
-    if (!brand.logos.length && !brand.colors.length && !brand.fonts.length) toast('Auf dieser Seite wurde nichts Verwertbares gefunden.');
+    await applyBrand();
   } catch (e) {
-    toast('Analyse fehlgeschlagen: ' + e.message);
+    brandErr = /403|401|429|nicht geladen|antwortet/.test(e.message) ? 'Diese Website lässt sich nicht automatisch auslesen. Lade das Logo einfach unten hoch.' : e.message;
   } finally {
-    brandBusy = false; buildPanel();
+    brandBusy = false; buildPanel(); update();
   }
 }
-async function pickLogo(l) {
+/* Logo übernehmen; Farbe aus dem Logo, Name nicht doppelt */
+async function pickLogo(l, quiet) {
   try {
-    if (l.inline) await setLogoFromDataUrl(svgToDataUrl(l.inline), l);
-    else await loadLogoUrl(l.url, l);
-    toast('Logo übernommen.');
+    const data = await candidateData(l);
+    state.logo = await normalizeLogo(data, l);
+    state.header.title = '';          // das Logo zeigt den Namen schon
+    state.header.subtitle = '';
+    state.header.on = true;
+    const inf = l.info || {};
+    const pal = brand ? brand.colors : [];
+    state.accent = inf.accent || (pal.find(c => c.role === 'Akzent') || {}).hex || state.accent;
+    state.header.color = inf.dark || (pal.find(c => c.role === 'Text') || {}).hex || '#1d232b';
+    brand && (brand.picked = l);
+    if (!quiet) toast('Logo übernommen.');
   } catch (e) { toast('Logo konnte nicht geladen werden: ' + e.message); }
+  buildPanel(); update();
 }
 async function applyBrand() {
   const s = brand.suggestion;
-  if (s.title) state.header.title = s.title.slice(0, 120);
-  if (s.footer) state.footer.text = s.footer;
-  if (s.accent) state.accent = s.accent;
-  if (s.text) state.header.color = s.text;
+  state.footer.text = s.footer || state.footer.text;
+  state.name = ('Notizblock ' + (brand.name || '')).trim().slice(0, 80);
   state.header.font = s.font || 'sans';
-  state.name = ('Notizblatt ' + (brand.name || '')).trim().slice(0, 80);
-  state.header.on = true;
-  if (brand.logos[0]) await pickLogo(brand.logos[0]);
-  buildPanel(); update();
-  toast('Marke übernommen. Feinheiten unten anpassen.');
+  const best = brand.logos.find(l => !l.info.light && !l.info.photo) || brand.logos[0];
+  if (best) await pickLogo(best, true);
+  else { state.header.title = (brand.name || '').slice(0, 120); if (s.accent) state.accent = s.accent; if (s.text) state.header.color = s.text; }
 }
 
 function brandBox() {
   const w = document.createElement('div'); w.className = 'brand-box';
   const row = document.createElement('form'); row.className = 'brand-row';
-  row.innerHTML = '<input type="text" inputmode="url" autocomplete="url" placeholder="z. B. firma.de" aria-label="Website"><button type="submit" class="primary"></button>';
+  row.innerHTML = '<input type="text" inputmode="url" autocomplete="url" placeholder="eure-website.de" aria-label="Website"><button type="submit" class="primary"></button>';
   const inp = row.querySelector('input'), btn = row.querySelector('button');
-  inp.value = brand ? brand.url : '';
-  btn.textContent = brandBusy ? 'Lese …' : 'Auslesen';
+  inp.value = brand ? brand.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
+  btn.textContent = brandBusy ? 'Lese …' : 'Los';
   btn.disabled = brandBusy;
   row.onsubmit = e => { e.preventDefault(); analyzeBrand(inp.value); };
   w.appendChild(row);
+  if (brandErr) { const p = document.createElement('p'); p.className = 'warn'; p.textContent = brandErr; w.appendChild(p); }
   if (!brand) {
-    w.insertAdjacentHTML('beforeend', '<p class="mini">Liest Logo, Farben und Schrift einer öffentlichen Website. Es wird nichts gespeichert.</p>');
+    if (!brandErr) w.insertAdjacentHTML('beforeend', '<p class="mini">Wir holen Logo und Farben von eurer Website und übernehmen sie direkt. Gespeichert wird nichts.</p>');
     return w;
   }
   const h = document.createElement('div'); h.className = 'brand-res';
-  const title = document.createElement('div'); title.className = 'brand-name'; title.textContent = brand.name || brand.url; h.appendChild(title);
-  if (brand.logos.length) {
-    h.insertAdjacentHTML('beforeend', '<span class="lbl">Logo wählen</span>');
+  if (brand.logos.length > 1) {
+    h.insertAdjacentHTML('beforeend', '<span class="lbl">Anderes Logo wählen</span>');
     const g = document.createElement('div'); g.className = 'logo-grid';
     brand.logos.forEach(l => {
-      const b = document.createElement('button'); b.type = 'button'; b.title = l.source;
-      const img = document.createElement('img'); img.alt = l.source; img.loading = 'lazy';
-      img.src = l.inline ? svgToDataUrl(l.inline) : '/api/image?url=' + encodeURIComponent(l.url);
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = (brand.picked === l ? 'on' : '') + (l.info.light ? ' darkbg' : '');
+      b.title = l.info.light ? 'Helles Logo für dunklen Hintergrund' : l.source;
+      const img = document.createElement('img'); img.alt = l.source; img.src = l.data;
       b.appendChild(img); b.onclick = () => pickLogo(l); g.appendChild(b);
     });
     h.appendChild(g);
   }
   if (brand.colors.length) {
-    h.insertAdjacentHTML('beforeend', '<span class="lbl">Farbe antippen: links Akzent, rechts Text</span>');
-    const g = document.createElement('div'); g.className = 'swatches';
-    brand.colors.forEach(c => {
-      const b = document.createElement('div'); b.className = 'sw';
-      b.innerHTML = '<i></i><button type="button" title="Als Akzentfarbe">A</button><button type="button" title="Als Textfarbe">T</button>';
-      b.querySelector('i').style.background = c.hex; // per CSSOM, erlaubt unter der CSP
-      b.title = c.hex;
-      const [ba, bt] = b.querySelectorAll('button');
-      ba.onclick = () => { state.accent = c.hex; buildPanel(); update(); };
-      bt.onclick = () => { state.header.color = c.hex; buildPanel(); update(); };
+    h.insertAdjacentHTML('beforeend', '<span class="lbl">Akzentfarbe</span>');
+    const g = document.createElement('div'); g.className = 'swatch-row';
+    const cols = [...new Set([brand.picked && brand.picked.info.accent, ...brand.colors.map(c => c.hex)].filter(Boolean))].slice(0, 8);
+    cols.forEach(hex => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'dot' + (state.accent === hex ? ' on' : ''); b.title = hex;
+      b.style.background = hex;
+      b.onclick = () => { state.accent = hex; buildPanel(); update(); };
       g.appendChild(b);
     });
     h.appendChild(g);
   }
-  if (brand.fonts.length) {
-    const f = brand.fonts.map(x => `${x.name} (${{ sans: 'serifenlos', serif: 'mit Serifen', mono: 'Schreibmaschine' }[x.category]})`).join(', ');
-    const p = document.createElement('p'); p.className = 'mini';
-    p.textContent = `Schriften: ${f}. Im PDF wird daraus ${{ sans: 'Helvetica', serif: 'Times', mono: 'Courier' }[brand.suggestion.font]}.`;
-    h.appendChild(p);
-  }
-  const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'primary wide'; ap.textContent = 'Alles übernehmen';
-  ap.onclick = () => applyBrand();
-  h.appendChild(ap);
   w.appendChild(h);
   return w;
 }
@@ -526,20 +578,37 @@ SEC['Lineatur'].open = true;
 SEC['Inhalt'] = { title: 'Bausteine des Blocks', open: true, fields: [{ type: 'pages' }] };
 SEC['Fertig'] = { title: 'Dein Block', open: true, fields: [{ type: 'summary' }] };
 
-/* Ablauf in vier Schritten */
+/* Ablauf in drei Schritten */
 const STEPS = [
-  { name: 'Marke', hint: 'Logo, Farben, Kopf und Fuß gelten für alle Blätter.', secs: ['Marke von Website', 'Kopfzeile und Logo', 'Farben und Akzente', 'Fußzeile'] },
-  { name: 'Format', hint: 'Format, Bindung und Rückseite.', secs: ['Format und Bindung', 'Rückseite und Druck', 'Löcher (nur Vorschau)'] },
-  { name: 'Inhalt', hint: 'Stell den Block aus Bausteinen zusammen, jeder mit eigener Vorlage und Anzahl.', secs: ['Inhalt', 'Vorlage', 'Lineatur'] },
-  { name: 'Fertig', hint: 'Prüfen, Druckdatei laden, Link teilen oder Druck anfragen.', secs: ['Fertig', 'Druck und Lochung auf Anfrage'] }
+  { name: 'Marke', hint: 'Website eintragen oder Logo hochladen. Das gilt für alle Seiten des Blocks.' },
+  { name: 'Block', hint: 'Wähle eine Vorlage. Format, Bindung und Seiten kannst du danach anpassen.' },
+  { name: 'Fertig', hint: 'Prüfen, Druckdatei laden, Link teilen oder Druck anfragen.' }
 ];
+function sec(panel, title, open, fill) {
+  const d = document.createElement('details');
+  d.className = 'sec'; d.dataset.t = title;
+  d.open = title in OPEN ? OPEN[title] : open;
+  d.addEventListener('toggle', () => { OPEN[title] = d.open; });
+  d.innerHTML = `<summary>${title}</summary>`;
+  const box = document.createElement('div'); box.className = 'fields';
+  fill(box);
+  d.appendChild(box); panel.appendChild(d);
+}
+const OPEN = {};
+function addFields(box, list) {
+  const view = Object.assign({}, state, { pattern: curPage().pattern });
+  for (const f of list) {
+    if (f.show && !f.show(view)) continue;
+    if (f.note) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = f.note; box.appendChild(n); continue; }
+    box.appendChild(field(f));
+  }
+}
+const pick = (title, keys) => SEC[title].fields.filter(f => keys.includes(f.k));
+const except = (title, keys) => SEC[title].fields.filter(f => !keys.includes(f.k) && !f.note);
 
 function buildPanel() {
   const panel = document.getElementById('panel');
-  const openState = {};
-  panel.querySelectorAll('details.sec').forEach(d => { openState[d.dataset.t] = d.open; });
   panel.innerHTML = '';
-  // Schrittleiste
   const nav = document.createElement('nav'); nav.className = 'steps';
   STEPS.forEach((st, i) => {
     const b = document.createElement('button'); b.type = 'button';
@@ -550,30 +619,65 @@ function buildPanel() {
   });
   panel.appendChild(nav);
   const hint = document.createElement('p'); hint.className = 'step-hint'; hint.textContent = STEPS[step].hint; panel.appendChild(hint);
-  if (state.pages.length > 1 && step === 2) {
-    const cur = document.createElement('p'); cur.className = 'step-cur';
-    cur.textContent = `Bearbeitet: ${curPage().name || PATTERN_NAMES[curPage().pattern.type]}`;
-    panel.appendChild(cur);
-  }
-  for (const key of STEPS[step].secs) {
-    const sec = SEC[key];
-    const d = document.createElement('details');
-    d.className = 'sec'; d.dataset.t = sec.title;
-    d.open = sec.title in openState ? openState[sec.title] : !!sec.open;
-    d.innerHTML = `<summary>${sec.title}</summary>`;
-    const box = document.createElement('div'); box.className = 'fields';
-    for (const f of sec.fields) {
-      if (f.show && !f.show(Object.assign({}, state, { pattern: curPage().pattern }))) continue;
-      if (f.note) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = f.note; box.appendChild(n); continue; }
-      box.appendChild(field(f));
-    }
-    d.appendChild(box);
-    panel.appendChild(d);
-  }
+  [renderMarke, renderBlock, renderFertig][step](panel);
   const foot = document.createElement('div'); foot.className = 'step-nav';
   if (step > 0) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Zurück'; b.onclick = () => goStep(step - 1); foot.appendChild(b); }
   if (step < STEPS.length - 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = `Weiter: ${STEPS[step + 1].name}`; b.onclick = () => goStep(step + 1); foot.appendChild(b); }
   panel.appendChild(foot);
+}
+
+function renderMarke(panel) {
+  sec(panel, 'Eure Website', true, box => box.appendChild(brandBox()));
+  sec(panel, 'Logo und Kopf', true, box => {
+    box.appendChild(field({ type: 'logo' }));
+    addFields(box, [
+      { k: 'header.logoH', l: 'Logogröße', type: 'range', min: 5, max: 30, step: 0.5, unit: 'mm', full: true, show: s => !!s.logo },
+      { k: 'header.logoPos', l: 'Position', type: 'seg', full: true, opts: [['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']], show: s => !!s.logo },
+      { k: 'header.title', l: 'Text im Kopf', type: 'text', full: true, ph: 'leer lassen, wenn das Logo den Namen zeigt' },
+      { k: 'header.dateLabel', l: 'Datumsfeld', type: 'text', ph: 'leer = ohne' },
+      { k: 'footer.text', l: 'Fußzeile', type: 'text', ph: 'z. B. Website' }
+    ]);
+  });
+  sec(panel, 'Farbe', !!state.logo, box => addFields(box, [
+    { k: 'accent', l: 'Akzentfarbe', type: 'color' },
+    { k: 'header.color', l: 'Textfarbe', type: 'color' }
+  ]));
+  sec(panel, 'Mehr Einstellungen', false, box => addFields(box, [
+    ...pick('Kopfzeile und Logo', ['header.on', 'header.subtitle', 'header.font', 'header.bold', 'header.titleSize', 'header.subSize', 'header.rule']),
+    ...except('Farben und Akzente', ['accent']),
+    ...pick('Fußzeile', ['footer.size', 'footer.align', 'footer.color', 'back.footer'])
+  ]));
+}
+
+function recipeCards() {
+  const g = document.createElement('div'); g.className = 'recipes';
+  RECIPES.forEach(r => {
+    const d = applyRecipe(state, r.id);
+    const idx = Math.max(0, d.pages.findIndex(p => p.pattern.type !== 'cover'));
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe' + (state.recipe === r.id ? ' on' : '');
+    b.innerHTML = `<div class="thumbwrap">${renderSvg(pageDesign(d, idx), 'front', { guides: true, holes: true, zoneTint: false, holeFill: '#f3f4f6', measure }).svg}</div><b></b><small></small>`;
+    b.querySelector('b').textContent = r.name; b.querySelector('small').textContent = r.desc;
+    b.onclick = () => { state = applyRecipe(state, r.id); sel = idx; side = 'front'; syncSideButtons(); OPEN['Vorlage wählen'] = true; buildPanel(); update(); };
+    g.appendChild(b);
+  });
+  return g;
+}
+function renderBlock(panel) {
+  sec(panel, 'Vorlage wählen', true, box => box.appendChild(recipeCards()));
+  sec(panel, 'Format und Bindung', true, box => addFields(box, [
+    ...pick('Format und Bindung', ['format', 'orientation', 'customW', 'customH', 'bind', 'binding'])
+  ]));
+  sec(panel, 'Seiten im Block', true, box => box.appendChild(pagesBox()));
+  sec(panel, 'Lineatur der gewählten Seite', false, box => addFields(box, [...SEC['Vorlage'].fields, ...SEC['Lineatur'].fields]));
+  sec(panel, 'Mehr Einstellungen', false, box => addFields(box, [
+    ...pick('Format und Bindung', ['holeZone', 'margin']),
+    ...SEC['Rückseite und Druck'].fields.filter(f => !f.note),
+    ...SEC['Löcher (nur Vorschau)'].fields
+  ]));
+}
+function renderFertig(panel) {
+  sec(panel, 'Dein Block', true, box => box.appendChild(summaryBox()));
+  sec(panel, 'Druck und Bindung auf Anfrage', true, box => box.appendChild(orderBox()));
 }
 function goStep(i) {
   step = i; buildPanel(); update();
@@ -700,6 +804,25 @@ function field(f) {
     w.appendChild(ps);
     return w;
   }
+  if (f.type === 'seg') {
+    const w = document.createElement('div'); w.className = 'f' + (f.full ? ' full' : '');
+    w.innerHTML = `<span>${f.l}</span>`;
+    const g = document.createElement('div'); g.className = 'segs';
+    f.opts.forEach(([val, lab]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.className = get(f.k) === val ? 'on' : '';
+      b.onclick = () => { set(f.k, val); buildPanel(); update(); };
+      g.appendChild(b);
+    });
+    w.appendChild(g); return w;
+  }
+  if (f.type === 'range') {
+    const w = document.createElement('label'); w.className = 'f range' + (f.full ? ' full' : '');
+    w.innerHTML = `<span>${f.l} <em></em></span>`;
+    const r = document.createElement('input'); r.type = 'range'; r.min = f.min; r.max = f.max; r.step = f.step; r.value = get(f.k);
+    const em = w.querySelector('em'); em.textContent = `${String(get(f.k)).replace('.', ',')} ${f.unit || ''}`;
+    r.addEventListener('input', () => { set(f.k, +r.value); em.textContent = `${String(r.value).replace('.', ',')} ${f.unit || ''}`; update(); });
+    w.appendChild(r); return w;
+  }
   const w = document.createElement('label');
   w.className = 'f' + (f.full ? ' full' : '') + (f.type === 'check' ? ' cb' : '');
   const v = get(f.k);
@@ -713,6 +836,7 @@ function field(f) {
     if (f.type === 'check') inp.checked = !!v; else inp.value = v == null ? '' : v;
     if (f.step) inp.step = f.step;
     if (f.type === 'number') { inp.min = 0; inp.inputMode = 'decimal'; }
+    if (f.ph) inp.placeholder = f.ph;
   }
   const structural = f.type === 'check' || f.type === 'select';
   inp.addEventListener(structural ? 'change' : 'input', () => {
@@ -798,7 +922,7 @@ $('btn-save').onclick = exportJson;
 $('file-import').onchange = e => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; };
 $('btn-reset').onclick = () => {
   if (!confirm('Alle Einstellungen und das Logo in diesem Browser löschen?')) return;
-  localStorage.removeItem(STORE_KEY); state = sanitize(DEFAULTS).design; brand = null; sel = 0; step = 0; buildPanel(); update();
+  localStorage.removeItem(STORE_KEY); state = applyRecipe(sanitize(DEFAULTS).design, 'notizblock'); brand = null; sel = 0; step = 0; buildPanel(); update();
 };
 document.querySelectorAll('.menu-body button').forEach(b => b.addEventListener('click', () => { b.closest('details').open = false; }));
 document.addEventListener('click', e => { const m = document.querySelector('.menu'); if (m.open && !m.contains(e.target)) m.open = false; });
@@ -815,4 +939,4 @@ update();
 loadFromHash();
 window.addEventListener('hashchange', loadFromHash);
 
-window.__atoma = { get state() { return state; } };
+window.__atoma = { get state() { return state; }, get brand() { return brand; } };
