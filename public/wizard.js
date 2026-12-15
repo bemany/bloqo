@@ -413,6 +413,14 @@ async function fromHash() {
   render();
 }
 
+$('reset').onclick = () => {
+  if (!confirm('Alles zurücksetzen? Logo, Farben und Vorlage werden in diesem Browser gelöscht.')) return;
+  try { localStorage.removeItem(STORE_KEY); sessionStorage.removeItem('bloqo-step'); } catch (e) {}
+  state = applyRecipe(sanitize(DEFAULTS).design, 'notizblock');
+  brand = null; err = ''; curScheme = null; viewIdx = null; galTab = 'kollektionen';
+  order = { paper: 'premium100', blocks: 10, shipping: true, sent: false, sending: false };
+  step = 0; render(); toast('Zurückgesetzt. Neuer Start.');
+};
 render();
 fromHash();
 window.__bloqo = { get state() { return state; }, get brand() { return brand; } };
