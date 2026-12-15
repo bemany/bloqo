@@ -277,12 +277,18 @@ function stepBlock(c) {
       const on = cur.includes(t);
       const d = buildFromTypes([t], false);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe pick' + (on ? ' on' : '');
-      b.innerHTML = `<span class="check">${on ? '✓' : ''}</span><div class="mini">${pageSvg(d, 0, '#ffffff')}</div><b>${esc(PATTERN_NAMES[t].replace('Bullet Journal: ', ''))}</b>`;
-      b.onclick = () => {
+      const label = PATTERN_NAMES[t].replace('Bullet Journal: ', '');
+      b.innerHTML = `<span class="check">${on ? '✓' : ''}</span><span class="zoom" role="button" tabindex="0" title="Groß ansehen" aria-label="${esc(label)} groß ansehen"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><div class="mini">${pageSvg(d, 0, '#ffffff')}</div><b>${esc(label)}</b>`;
+      const toggle = () => {
         const next = on ? cur.filter(x => x !== t) : [...cur, t];
         if (!next.length) { toast('Mindestens eine Seitenart muss drin sein.'); return; }
         state = buildFromTypes(next, hasCover); viewIdx = null; render();
       };
+      b.onclick = toggle;
+      const z = b.querySelector('.zoom');
+      const zoom = e => { e.stopPropagation(); openZoom({ title: label, sub: on ? 'Ist in eurem Block enthalten.' : 'Noch nicht im Block.', pages: [{ svg: pageSvg(d, 0, '#ffffff'), label: esc(label) }],
+        actions: [{ label: 'Schließen' }, { label: on ? 'Aus dem Block nehmen' : 'In den Block aufnehmen', primary: true, run: toggle }] }, b); };
+      z.onclick = zoom; z.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') zoom(e); };
       R.appendChild(b);
     });
   }
@@ -293,28 +299,25 @@ function stepBlock(c) {
   const back = cta('Weiter: Fertig', () => go(2), () => go(0)); back.classList.add('only-mobile'); c.append(back);
 }
 
-/* Kollektion aufgefächert: Seiten zoomen aus der Karte und liegen groß nebeneinander */
-function openSpread(r, fromEl) {
-  const d = state;
-  const idxs = d.pages.map((p, i) => i);
+/* Große Ansicht: Seiten zoomen aus der Karte und liegen groß nebeneinander.
+   pages: [{svg, label}], actions: [{label, primary, run}] */
+function openZoom({ title, sub, pages, actions }, fromEl) {
   const ov = document.createElement('div'); ov.className = 'spread';
-  ov.innerHTML = `<div class="spread-in"><div class="spread-head"><h2>${esc(r.name)}</h2><p>${esc(r.desc)} · ${esc(caption(d))}</p></div>
-    <div class="spread-row">${idxs.map(i => `<figure class="spread-page"><div class="sp">${pageSvg(d, i, '#ffffff')}</div><figcaption><b>${d.pages[i].count}×</b> ${esc(d.pages[i].name || PATTERN_NAMES[d.pages[i].pattern.type])}</figcaption></figure>`).join('')}</div>
-    <div class="spread-cta"><button type="button" class="ghost" id="sp-back">Andere Vorlage</button><button type="button" class="primary big" id="sp-go">Diese nehmen, weiter</button></div></div>`;
+  ov.innerHTML = `<div class="spread-in"><div class="spread-head"><h2>${esc(title)}</h2><p>${esc(sub || '')}</p></div>
+    <div class="spread-row">${pages.map(p => `<figure class="spread-page"><div class="sp">${p.svg}</div><figcaption>${p.label}</figcaption></figure>`).join('')}</div>
+    <div class="spread-cta"></div></div>`;
   document.body.appendChild(ov);
-  // Seitengröße so, dass alle nebeneinander passen
-  const n = idxs.length, ar = 148 / 210;
-  const maxH = Math.min(window.innerHeight * 0.58, (Math.min(window.innerWidth, 1400) - 80 - (n - 1) * 18) / n / ar);
+  const n = pages.length, ar = 148 / 210;
+  const maxH = Math.min(window.innerHeight * (n === 1 ? 0.72 : 0.58), (Math.min(window.innerWidth, 1400) - 80 - (n - 1) * 18) / n / ar);
   ov.querySelectorAll('.sp').forEach(el => { el.style.height = maxH + 'px'; el.style.width = (maxH * ar) + 'px'; });
   const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); document.removeEventListener('keydown', esck); };
   const esck = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', esck);
-  ov.querySelector('#sp-back').onclick = close;
-  ov.querySelector('#sp-go').onclick = () => { close(); go(2); };
+  const ctaBox = ov.querySelector('.spread-cta');
+  actions.forEach(a => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = a.primary ? 'primary big' : 'ghost'; bt.textContent = a.label; bt.onclick = () => { close(); if (a.run) a.run(); }; ctaBox.appendChild(bt); });
   ov.onclick = e => { if (e.target === ov) close(); };
-  // Zoom aus der Karte heraus (FLIP), Seiten nacheinander
   if (!fromEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const src = fromEl.querySelector('.mini').getBoundingClientRect();
+  const src = (fromEl.querySelector('.mini') || fromEl).getBoundingClientRect();
   ov.querySelectorAll('.spread-page').forEach((pg, k) => {
     const dst = pg.querySelector('.sp').getBoundingClientRect();
     const sc = (src.height * 0.8) / dst.height;
@@ -322,6 +325,14 @@ function openSpread(r, fromEl) {
     pg.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sc}) rotate(${(k - (n - 1) / 2) * 5}deg)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }],
       { duration: 520, delay: k * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
   });
+}
+function openSpread(r, fromEl) {
+  const d = state;
+  openZoom({
+    title: r.name, sub: `${r.desc} · ${caption(d)}`,
+    pages: d.pages.map((p, i) => ({ svg: pageSvg(d, i, '#ffffff'), label: `<b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}` })),
+    actions: [{ label: 'Andere Vorlage' }, { label: 'Diese nehmen, weiter', primary: true, run: () => go(2) }]
+  }, fromEl);
 }
 
 /* Schritt 3: Fertig */
