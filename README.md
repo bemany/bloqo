@@ -50,6 +50,6 @@ Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt.
 
 ## Deployment
 
-Jeder Push auf `main` wird über GitHub Actions auf Cloudflare Pages (Projekt `atoma-notiz`) veröffentlicht. Dafür braucht das Repo die Secrets `CLOUDFLARE_API_TOKEN` (Recht: Cloudflare Pages bearbeiten) und `CLOUDFLARE_ACCOUNT_ID`.
+Cloudflare Pages ist direkt mit diesem GitHub-Repository verbunden. Jeder Push auf `main` veröffentlicht den Inhalt von `public/` im Projekt `atoma-notiz`. Der Build-Befehl bleibt leer.
 
 Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.
