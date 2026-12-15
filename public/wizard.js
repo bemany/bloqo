@@ -241,6 +241,7 @@ function stepLogo(c) {
       <div class="row"><span>Im Kopf</span><div class="segs" id="lmode">${[['logo', 'Logo'], ['both', 'Logo + Text'], ['text', 'Text']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${headMode() !== 'logo' ? `<label class="row"><span>Text</span><input type="text" id="ttext" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>` : ''}
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].map(([k, l]) => `<button type="button" data-v="${k}" class="${state.header.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="row"><span>Datum</span><div class="segs" id="dpos"></div></div>
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
       <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div>
       ${brand && brand.decor && brand.decor.length ? `<div class="row top"><span>Grafik</span><div class="decor" id="decor"></div></div>` : ''}</div>`);
@@ -258,6 +259,7 @@ function stepLogo(c) {
     if (!cands.length || !brand || !brand.picked) { const cur = document.createElement('div'); cur.className = 'logo on'; cur.innerHTML = `<img alt="" src="${state.logo.src}">`; L.prepend(cur); }
     $('lsize').oninput = e => { state.header.logoH = +e.target.value; $('lsv').textContent = String(e.target.value).replace('.', ',') + ' mm'; renderShow(); save(); };
     $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
+    dateRow($('dpos'));
     $('lmode').querySelectorAll('button').forEach(b => b.onclick = () => {
       const v = b.dataset.v;
       state.header.useLogo = v !== 'text'; state.header.textWithLogo = v === 'both';
@@ -286,13 +288,34 @@ function stepLogo(c) {
     schemeRow($('dots'));
   } else if (!busy) {
     c.append(html(`<div class="card"><h3>Ohne Logo</h3><label class="row"><span>Name</span><input type="text" id="title" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>
+      <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte']].map(([k, l]) => `<button type="button" data-v="${k}" class="${(state.header.logoPos === 'center' ? 'center' : 'left') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="row"><span>Datum</span><div class="segs" id="dpos"></div></div>
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
       <div class="row"><span>Schrift</span><div class="segs" id="fonts"></div></div></div>`));
+    $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
+    dateRow($('dpos'));
     $('title').oninput = e => { state.header.title = e.target.value; renderShow(); save(); };
     schemeRow($('dots'));
     fontRow($('fonts'));
   }
   c.append(cta('Weiter: Block wählen', () => go(1)));
+}
+
+/* In die Zwischenablage: Clipboard-API, sonst markieren und execCommand (z. B. ohne HTTPS) */
+async function copyText(text, inp) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* weiter mit Fallback */ }
+  inp.focus(); inp.select(); inp.setSelectionRange(0, text.length);
+  try { return document.execCommand('copy'); } catch (e) { return false; }
+}
+
+/* Datumsfeld im Kopf: rechts, bei mittiger Anordnung auch mittig, oder ohne */
+function dateRow(el) {
+  const h = state.header, mid = h.logoPos === 'center';
+  if (!h.dateLabel) h.dateLabel = 'Datum';
+  const cur = h.datePos === 'none' ? 'none' : mid && h.datePos === 'center' ? 'center' : 'right';
+  const opts = [['right', 'Rechts'], ...(mid ? [['center', 'Mitte']] : []), ['none', 'Ohne']];
+  el.innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { h.datePos = b.dataset.v; render(); });
 }
 
 /* Schritt 2: Block. Reiter Kollektionen (bewährte Zusammenstellungen) oder Einzelne Seiten (Mehrfachauswahl) */
@@ -383,33 +406,59 @@ function openZoom({ title, sub, pages, actions }, fromEl) {
   nav.innerHTML = '<button type="button" class="sp-prev" aria-label="Vorige Seite">‹</button><button type="button" class="sp-next" aria-label="Nächste Seite">›</button>';
   ov.appendChild(nav);
   // Karussell: gewählte Seite groß in der Mitte, Nachbarn kleiner links und rechts
-  let home = null;
+  let home = null, homeF = null;
+  // Verschiebung so, dass die Seite (nicht die ganze Figur samt Beschriftung) bei cx/cy landet; skaliert wird um die Figurmitte
+  const place = (i, cx, cy, sc) => { const r = home[i], F = homeF[i], fx = F.left + F.width / 2, fy = F.top + F.height / 2; return `translate(${cx - fx - (r.left + r.width / 2 - fx) * sc}px, ${cy - fy - (r.top + r.height / 2 - fy) * sc}px) scale(${sc})`; };
   const focusOn = k => {
     if (n < 2) return;
-    if (!home) home = figs.map(f => f.querySelector('.sp').getBoundingClientRect());
     focus = k;
     ov.classList.toggle('focusing', k >= 0);
+    // erst messen, wenn die Überschrift fixiert ist, sonst verschiebt sich die Reihe danach noch
+    if (!home && k >= 0) { home = figs.map(f => f.querySelector('.sp').getBoundingClientRect()); homeF = figs.map(f => f.getBoundingClientRect()); }
     nav.hidden = k < 0;
     // Überschrift wechselt mit der Seite
     const hd = ov.querySelector('.spread-head');
     if (k < 0) { hd.querySelector('h2').textContent = title; hd.querySelector('p').textContent = sub || ''; }
     else { const pg = pages[k]; hd.querySelector('h2').textContent = pg.name || title; hd.querySelector('p').textContent = `${pg.count ? pg.count + '× im Block · ' : ''}Seite ${k + 1} von ${n}`; }
     if (k < 0) { figs.forEach(f => { f.style.transform = ''; f.style.opacity = ''; f.classList.remove('focus', 'side'); }); return; }
-    const big = Math.min(window.innerHeight * 0.78 / home[k].height, window.innerWidth * 0.5 / home[k].width);
+    // Platz unter der fixierten Überschrift (top 22px), damit Seite und Titel sich nie überlagern
+    const topY = 22 + hd.offsetHeight + 18, botY = window.innerHeight - 20, midY = (topY + botY) / 2;
+    const mob = window.innerWidth < 720;
+    ov.classList.toggle('mob', mob);
+    if (mob) {
+      // Mobil: fokussierte Seite so groß wie möglich, die anderen klein in einer Reihe darunter
+      const W = window.innerWidth, thH = Math.min(84, (botY - topY) * 0.14), rowY = botY - thH / 2;
+      const areaB = botY - thH - 18, mY = (topY + areaB) / 2;
+      const big = Math.min((areaB - topY) / home[k].height, (W - 32) / home[k].width);
+      const others = figs.map((_, i) => i).filter(i => i !== k);
+      const thW = thH * home[k].width / home[k].height, g = Math.min(10, (W - 24 - others.length * thW) / Math.max(1, others.length - 1));
+      const rowW = others.length * thW + (others.length - 1) * g;
+      figs.forEach((f, i) => {
+        const r = home[i];
+        let cx, cy, sc;
+        if (i === k) { cx = W / 2; cy = mY; sc = big; }
+        else { const j = others.indexOf(i); cx = (W - rowW) / 2 + thW / 2 + j * (thW + g); cy = rowY; sc = thH / r.height; }
+        f.style.transform = place(i, cx, cy, sc);
+        f.style.opacity = i === k ? 1 : 0.85;
+        f.classList.toggle('focus', i === k); f.classList.toggle('side', i !== k);
+      });
+      nav.querySelector('.sp-prev').disabled = k === 0; nav.querySelector('.sp-next').disabled = k === n - 1;
+      return;
+    }
+    const big = Math.min((botY - topY) / home[k].height, window.innerWidth * 0.5 / home[k].width);
     const bigW = home[k].width * big, side = big * 0.55, sideW = home[k].width * side, gap = 28;
     figs.forEach((f, i) => {
       const r = home[i], off = i - k;
       const sc = off === 0 ? big : Math.abs(off) === 1 ? side : side * 0.8;
       const cx = window.innerWidth / 2 + (off === 0 ? 0 : Math.sign(off) * (bigW / 2 + gap + sideW / 2 + (Math.abs(off) - 1) * (sideW + gap)));
-      const dx = cx - (r.left + r.width / 2), dy = window.innerHeight / 2 - (r.top + r.height / 2);
-      f.style.transform = `translate(${dx}px, ${dy}px) scale(${sc})`;
+      f.style.transform = place(i, cx, midY, sc);
       f.style.opacity = off === 0 ? 1 : Math.abs(off) === 1 ? 0.8 : 0;
       f.classList.toggle('focus', off === 0); f.classList.toggle('side', Math.abs(off) === 1);
     });
     nav.querySelector('.sp-prev').disabled = k === 0; nav.querySelector('.sp-next').disabled = k === n - 1;
   };
   figs.forEach((f, k) => { f.onclick = e => { e.stopPropagation(); focusOn(focus === k ? -1 : k); }; });
-  window.addEventListener('resize', () => { if (focus >= 0) { const k = focus; figs.forEach(f => { f.style.transform = ''; }); home = null; requestAnimationFrame(() => focusOn(k)); } });
+  window.addEventListener('resize', () => { if (focus >= 0) { const k = focus; figs.forEach(f => { f.style.transform = ''; }); home = null; homeF = null; requestAnimationFrame(() => focusOn(k)); } });
   nav.querySelector('.sp-prev').onclick = e => { e.stopPropagation(); if (focus > 0) focusOn(focus - 1); };
   nav.querySelector('.sp-next').onclick = e => { e.stopPropagation(); if (focus < n - 1) focusOn(focus + 1); };
   const esck = e => {
@@ -418,6 +467,14 @@ function openZoom({ title, sub, pages, actions }, fromEl) {
     if (focus >= 0 && e.key === 'ArrowLeft' && focus > 0) focusOn(focus - 1);
   };
   document.addEventListener('keydown', esck);
+  // Wischen auf dem Handy blättert
+  let tx = null;
+  ov.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  ov.addEventListener('touchend', e => {
+    if (tx === null || focus < 0) return;
+    const dx = e.changedTouches[0].clientX - tx; tx = null;
+    if (Math.abs(dx) > 50) { if (dx < 0 && focus < n - 1) focusOn(focus + 1); else if (dx > 0 && focus > 0) focusOn(focus - 1); }
+  }, { passive: true });
   const ctaBox = ov.querySelector('.spread-cta');
   actions.forEach(a => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = a.primary ? 'primary big' : 'ghost'; bt.textContent = a.label; bt.onclick = () => { close(); if (a.run) a.run(); }; ctaBox.appendChild(bt); });
   ov.onclick = e => { if (focus >= 0) { focusOn(-1); return; } if (e.target === ov) close(); };
@@ -449,7 +506,7 @@ function stepDone(c) {
       <h3>Drucken lassen <small>gedruckt, geschnitten, mit Atoma-Lochung</small></h3>
       ${order.sent ? `<p class="ok">Danke! Die Anfrage ist raus, ich melde mich per Mail.</p>` : `
       <div class="row"><span>Papier</span><div class="segs" id="paper">${[['office80', '80 g'], ['premium100', 'Premium'], ['recycling100', 'Recycling'], ['natur120', 'Natur 120']].map(([k, l]) => `<button type="button" data-v="${k}" class="${order.paper === k ? 'on' : ''}" title="${esc(PAPERS[k].name + ': ' + PAPERS[k].desc)}">${l}</button>`).join('')}</div></div>
-      <div class="row"><span>Blöcke</span><div class="qty"><div class="stepper"><button type="button" id="minus">−</button><input id="blocks" type="number" min="1" max="500" value="${order.blocks}" inputmode="numeric"><button type="button" id="plus">+</button></div><div class="pricebox"><strong>${eur(q.total)} <em>netto</em></strong><span>${eur(q.gross)} inkl. 19 % USt · ${eur(q.goods / order.blocks)} netto pro Block, Versand inklusive</span></div></div></div>
+      <div class="row"><span>Blöcke</span><div class="qty"><div class="stepper"><button type="button" id="minus">−</button><input id="blocks" type="number" min="1" max="500" value="${order.blocks}" inputmode="numeric"><button type="button" id="plus">+</button></div><div class="pricebox"><div class="pp"><span><strong>${eur(q.total)}</strong><em>netto gesamt</em></span><span><strong>${eur(q.goods / order.blocks)}</strong><em>pro Block</em></span></div><small>${eur(q.gross)} brutto · inkl. Versand</small></div></div></div>
       <form id="ask" class="ask">
         <div class="two"><input name="name" placeholder="Name" autocomplete="name" required maxlength="100"><input name="email" type="email" placeholder="E-Mail" autocomplete="email" required maxlength="200"></div>
         <input name="note" placeholder="Nachricht, z. B. Wunschtermin (optional)" maxlength="2000">
@@ -470,8 +527,24 @@ function stepDone(c) {
   $('pdf1').onclick = () => guard(async () => { const r = await printPdf(state, M, textPath); download(r.blob, fileBase() + '_druckerei.pdf'); toast(`PDF mit ${blockSheets()} Blatt, 3 mm Beschnitt und Schnittmarken.`); });
   $('pdf2').onclick = () => guard(async () => { const r = await homePdf(state, M, textPath); download(r.blob, fileBase() + '_a4.pdf'); toast(`${r.sheets} A4-Bögen mit je ${r.perSheet} Blatt. In Originalgröße drucken${r.tight ? ', am besten randlos' : ''}.`); });
   $('share').onclick = () => guard(async () => {
-    const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-    try { await navigator.clipboard.writeText(link); toast(state.logo && !(state.ref && state.ref.logo) ? 'Link kopiert. Hochgeladene Logos stecken nicht im Link, bitte separat schicken.' : 'Link kopiert. Logo und Grafik werden beim Öffnen von der Website geladen.'); } catch (e) { prompt('Link zum Design:', link); }
+    const link = await shareLink();
+    const card = $('share').closest('.choice');
+    let box = card.querySelector('.sharebox');
+    if (!box) {
+      box = html(`<div class="sharebox"><input type="text" readonly aria-label="Link zum Design"><button type="button" class="copy">Kopieren</button></div>`).firstElementChild;
+      card.append(box);
+    }
+    const inp = box.querySelector('input'), btn = box.querySelector('.copy');
+    inp.value = link;
+    const note = state.logo && !(state.ref && state.ref.logo) ? 'Hochgeladene Logos stecken nicht im Link, bitte separat schicken.' : 'Logo und Grafik lädt der Link beim Öffnen von der Website.';
+    const doCopy = async () => {
+      const ok = await copyText(link, inp);
+      btn.textContent = ok ? 'Kopiert ✓' : 'Markiert, Strg+C';
+      btn.classList.toggle('ok', ok);
+      if (ok) toast('Link kopiert. ' + note);
+    };
+    btn.onclick = doCopy; inp.onclick = () => inp.select();
+    btn.textContent = 'Kopieren'; btn.classList.remove('ok'); inp.focus(); inp.select();
   });
   // Zurück geht über die Schrittleiste oben, so bleibt alles ohne Scrollen sichtbar
 }
@@ -480,7 +553,7 @@ async function sendRequest(fd, q) {
   order.sending = true; render();
   const data = Object.fromEntries(fd.entries());
   try {
-    const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
+    const link = await shareLink();
     const summary = [`Design: ${state.name}`, `Block: ${caption()}`, `Aufbau: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}`,
       `Bindung: ${BINDINGS[state.bind].name}`, `Papier: ${q.paper}`, `Menge: ${order.blocks} Blöcke (${q.sheets} Blatt)`, `Richtpreis: ${eur(q.total)} netto, ${eur(q.gross)} inkl. 19 % USt`].join('\n');
     const pdf = await printPdf(state, M, textPath);
@@ -522,12 +595,21 @@ async function restoreRef() {
     if (rf.decor >= 0 && brand.decor[rf.decor]) { const g = brand.decor[rf.decor]; state.decor = { src: g.src, w: g.w, h: g.h, opacity: 0.22, pos: rf.decorPos }; }
   } catch (e) { toast('Logo konnte nicht geladen werden: ' + e.message); }
 }
+/* Teilen-Link: Design plus Bestellung (Papier, Anzahl), öffnet direkt bei Schritt 3 */
+async function shareLink() {
+  return `${location.origin}/app/#d=${await encodeShare(state)}&o=${encodeURIComponent(order.paper)}.${order.blocks}`;
+}
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (!p.get('d') && !p.get('logo')) return;
   history.replaceState(null, '', location.pathname);
   try {
-    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 1; await restoreRef(); }
+    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 2; await restoreRef(); }
+    const o = /^([a-z0-9]{1,30})\.(\d{1,3})$/.exec(p.get('o') || '');
+    if (o) {
+      if (PAPERS[o[1]]) { order.paper = o[1]; sessionStorage.setItem('bloqo-paper', o[1]); }
+      order.blocks = Math.max(1, Math.min(500, +o[2]));
+    }
     if (p.get('logo')) { const r = await fetch('/api/image?url=' + encodeURIComponent(p.get('logo'))); if (r.ok) { state.logo = await normalizeLogo(await blobToDataUrl(await r.blob())); state.header.title = ''; } }
     toast('Design aus dem Link geladen.');
   } catch (e) { toast('Der Link ließ sich nicht ganz laden.'); }
@@ -544,4 +626,5 @@ $('reset').onclick = () => {
 };
 render();
 fromHash();
+window.addEventListener('hashchange', fromHash);
 window.__bloqo = { get state() { return state; }, get brand() { return brand; } };

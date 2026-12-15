@@ -13,7 +13,7 @@ export const DEFAULTS = {
   header: {
     on: true, height: 18, title: 'Firmenname', subtitle: '', font: 'sans', bold: true,
     titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22, logoH: 12,
-    dateLabel: 'Datum', rule: true, useLogo: true, textWithLogo: false
+    dateLabel: 'Datum', datePos: 'right', rule: true, useLogo: true, textWithLogo: false
   },
   logo: null, // {src, w, h}
   brandFont: null, // {family, category} freie Google-Schrift
@@ -63,6 +63,7 @@ export const ENUMS = {
   'header.font': ['sans', 'serif', 'mono', 'brand'],
   'header.align': ['left', 'center', 'right'],
   'header.logoPos': ['left', 'center', 'right'],
+  'header.datePos': ['right', 'center', 'none'],
   'footer.align': ['left', 'center', 'right'],
   'band.pos': ['none', 'binding', 'outer', 'top']
 };
@@ -292,7 +293,8 @@ export function buildScene(st, s, bleed, measure) {
     const sf = h.font;
     const hasLogo = st.logo && st.logo.src;
     const center = h.logoPos === 'center';
-    const dateOn = !!h.dateLabel && h.align !== 'right';
+    const dateOn = !!h.dateLabel && h.align !== 'right' && h.datePos !== 'none';
+    const dateMid = center && h.datePos === 'center';
     const ds = 7, lab = (h.dateLabel || '') + ':', dateW = dateOn ? measure(lab, ds, 'sans') + 2 + 26 : 0;
     // Logo in gewünschter Höhe; passt es nicht neben das Datumsfeld, rutscht das Datum in eine eigene Zeile
     let lw2 = 0, lh2 = 0, dateBelow = false;
@@ -314,24 +316,24 @@ export function buildScene(st, s, bleed, measure) {
     if (showText && h.title) lines.push({ s: fitText(measure, h.title, +h.titleSize, tf, textCol), size: +h.titleSize, font: tf });
     if (showText && h.subtitle) lines.push({ s: fitText(measure, h.subtitle, +h.subSize, sf, textCol), size: +h.subSize, font: sf });
     const textH = lines.reduce((a, l) => a + l.size * MM * 1.15, 0);
-    const hh = center ? Math.max(8, lh2 + (textH ? textH + 2 : 0) + (dateOn ? 7 : 0)) + 4
+    const hh = center ? Math.max(8, 2 + lh2 + (lh2 && textH ? 2.5 : 0) + textH + (dateOn ? 6 : 0) + 3.5)
              : textBelow ? lh2 + 2 + Math.max(textH, dateOn ? 6 : 0) + 4
                          : Math.max(lh2, textH, dateOn ? 7 : 0, 6) + 4 + (dateBelow ? 7 : 0);
     let tx0 = x0, tx1 = x1;
     if (hasLogo) {
-      const ly = center || dateBelow || textBelow ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
+      const ly = center ? y0 + 2 : dateBelow || textBelow ? y0 + 1 : y0 + (hh - 1 - lh2) / 2;
       const lx = center ? x0 + (cw - lw2) / 2 : h.logoPos === 'right' ? x1 - lw2 : x0;
       out.push({ t: 'image', key: 'logo', src: st.logo.src, x: lx, y: ly, w: lw2, h: lh2 });
       if (!center && !textBelow) { if (h.logoPos === 'right') tx1 = lx - 4; else tx0 = lx + lw2 + 4; }
     }
     if (dateOn) {
-      const dxEnd = h.logoPos === 'right' && hasLogo ? tx1 : x1;
-      const byD = y0 + hh - 2.5;
+      const dxEnd = dateMid ? x0 + (cw + dateW) / 2 : h.logoPos === 'right' && hasLogo && !center ? tx1 : x1;
+      const byD = y0 + hh - 3;
       out.push({ t: 'text', s: lab, x: dxEnd - dateW, y: byD, size: ds, font: 'sans', c: h.color });
       out.push({ t: 'line', x1: dxEnd - 26, y1: byD + 0.6, x2: dxEnd, y2: byD + 0.6, c: lc, w: 0.2 });
       if (!center && !dateBelow) tx1 = Math.min(tx1, dxEnd - dateW - 4);
     }
-    let by = center ? y0 + 1 + lh2 + (lh2 ? 2 : 0) : textBelow ? y0 + 1 + lh2 + 2 : y0 + ((dateBelow ? hh - 7 : hh) - 1 - textH) / 2;
+    let by = center ? y0 + 2 + lh2 + (lh2 ? 2.5 : 0) : textBelow ? y0 + 1 + lh2 + 2 : y0 + ((dateBelow ? hh - 7 : hh) - 1 - textH) / 2;
     for (const l of lines) {
       by += l.size * MM * 0.95;
       const w = measure(l.s, l.size, l.font);

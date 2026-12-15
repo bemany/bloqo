@@ -526,6 +526,7 @@ const SEC = {};
       { k: 'header.logoW', l: 'Logo max. Breite (mm)', type: 'number', step: 1, show: s => s.header.on && s.logo },
       { k: 'header.height', l: 'Höhe Kopf (mm)', type: 'number', step: 1, show: s => s.header.on },
       { k: 'header.dateLabel', l: 'Datumsfeld (leer = aus)', type: 'text', show: s => s.header.on },
+      { k: 'header.datePos', l: 'Datum', type: 'select', opts: [['right', 'Rechts'], ['center', 'Mitte (bei mittigem Kopf)'], ['none', 'Ohne']], show: s => s.header.on },
       { k: 'header.rule', l: 'Trennlinie', type: 'check', show: s => s.header.on }
     ]
   },
@@ -637,6 +638,7 @@ function renderMarke(panel) {
       { k: 'header.logoPos', l: 'Position', type: 'seg', full: true, opts: [['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']], show: s => !!s.logo },
       { k: 'header.title', l: 'Text im Kopf', type: 'text', full: true, ph: 'leer lassen, wenn das Logo den Namen zeigt' },
       { k: 'header.dateLabel', l: 'Datumsfeld', type: 'text', ph: 'leer = ohne' },
+      { k: 'header.datePos', l: 'Datum', type: 'seg', full: true, opts: [['right', 'Rechts'], ['center', 'Mitte'], ['none', 'Ohne']] },
       { k: 'footer.text', l: 'Fußzeile', type: 'text', ph: 'z. B. Website' }
     ]);
   });

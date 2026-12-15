@@ -155,7 +155,8 @@ a{color:var(--ink2)}
 .pricebox strong{display:block; font-size:24px; letter-spacing:-.02em}
 .pricebox span{font-size:12px; color:var(--mute)}
 .ask{gap:8px; margin-top:10px}
-.ask .two{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.ask .two{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px}
+.ask .two input{min-width:0; width:100%; box-sizing:border-box}
 .ask input{padding:10px 12px}
 .stepper button{width:36px; height:36px}
 .stepper input{width:64px; padding:6px}
@@ -255,6 +256,10 @@ a{color:var(--ink2)}
 .alt{margin:6px 4px 0}
 .choice.slim{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
 .choice.slim h3{margin:0}
+.sharebox{flex:1 1 100%; display:flex; gap:8px; min-width:0}
+.sharebox input{flex:1; min-width:0; font:inherit; font-size:13px; padding:8px 10px; border:1px solid #d6d2c8; border-radius:9px; background:#fff; color:#16233a; cursor:pointer; text-overflow:ellipsis}
+.sharebox .copy{white-space:nowrap}
+.sharebox .copy.ok{background:#1f7a4d; color:#fff}
 .btns button{padding:8px 12px}
 .price,.pricebox strong{font-size:22px}
 .ask textarea{display:none}
@@ -357,3 +362,15 @@ a{color:var(--ink2)}
 .spread-page.side{cursor:pointer; z-index:4}
 .spread-page.side:hover{opacity:1 !important}
 .sp-nav[hidden]{display:none}
+
+/* Mobil: Seitenwahl über die kleine Reihe unten und Wischen, keine Pfeile über der Seite */
+.spread.mob .sp-nav{display:none}
+
+/* Preis: Gesamt und pro Block gleichrangig, Rest klein darunter */
+.pricebox{text-align:right; display:flex; flex-direction:column; gap:2px; min-width:0}
+.pricebox .pp{display:flex; gap:16px; justify-content:flex-end}
+.pricebox .pp span{display:flex; flex-direction:column; align-items:flex-end; line-height:1.1}
+.pricebox .pp strong{font-size:22px; letter-spacing:-.02em; color:var(--ink)}
+.pricebox .pp em{font-style:normal; font-size:11.5px; font-weight:600; color:var(--mute)}
+.pricebox small{font-size:11.5px; color:var(--mute)}
+@media (max-width:720px){ .pricebox .pp strong{font-size:19px} }
