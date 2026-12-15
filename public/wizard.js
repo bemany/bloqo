@@ -416,8 +416,13 @@ function openZoom({ title, sub, pages, actions }, fromEl) {
     <div class="spread-cta"></div></div>`;
   document.body.appendChild(ov);
   const n = pages.length, ar = 148 / 210;
-  const maxH = Math.min(window.innerHeight * (n === 1 ? 0.72 : 0.58), (Math.min(window.innerWidth, 1400) - 80 - (n - 1) * 18) / n / ar);
+  // Mobil höchstens zwei Seiten nebeneinander, dafür größer und in Zeilen
+  const narrow = window.innerWidth < 720, cols = narrow ? Math.min(2, n) : n, rows = Math.ceil(n / cols);
+  const maxH = narrow
+    ? Math.min((window.innerHeight - 250) / rows - 34, (window.innerWidth - 40 - (cols - 1) * 18) / cols / ar)
+    : Math.min(window.innerHeight * (n === 1 ? 0.72 : 0.58), (Math.min(window.innerWidth, 1400) - 80 - (n - 1) * 18) / n / ar);
   ov.querySelectorAll('.sp').forEach(el => { el.style.height = maxH + 'px'; el.style.width = (maxH * ar) + 'px'; });
+  if (narrow) { const row = ov.querySelector('.spread-row'); row.style.flexWrap = 'wrap'; row.style.maxWidth = (cols * maxH * ar + (cols - 1) * 18 + 2) + 'px'; row.style.rowGap = '10px'; }
   const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); document.removeEventListener('keydown', esck); };
   // Einzelne Seite groß: fährt animiert in die Mitte, die anderen treten zurück
   let focus = -1;
