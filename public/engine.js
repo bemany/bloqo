@@ -448,6 +448,24 @@ export function holeShapes(st, sc) {
   return { r, list, n };
 }
 
+/* Atoma-Schnitt: schmaler Hals von der Kante, runder Kopf innen (Pilzform), als SVG-Pfad */
+export function holePaths(st, sc) {
+  const n = holeCount(st), pitch = +st.holes.pitch, e = +st.holes.edge, r = +st.holes.head / 2;
+  const hs = Math.min(+st.holes.slot, r * 1.9) / 2;
+  const L = sc.edge === 'top' ? sc.W : sc.H;
+  const start = (L - (n - 1) * pitch) / 2;
+  const xj = e - Math.sqrt(Math.max(0, r * r - hs * hs));
+  const P = (u, v) => sc.edge === 'left' ? [u, v] : sc.edge === 'right' ? [sc.W - u, v] : [v, u];
+  const sweep = sc.edge === 'left' ? 1 : 0;
+  const f = ([x, y]) => `${r3(x)} ${r3(y)}`;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = start + i * pitch;
+    out.push(`M${f(P(0, a - hs))} L${f(P(xj, a - hs))} A${r3(r)} ${r3(r)} 0 1 ${sweep} ${f(P(xj, a + hs))} L${f(P(0, a + hs))}`);
+  }
+  return out;
+}
+
 /* ---------- SVG ---------- */
 export const FAMILY = {
   sans: 'Helvetica, Arial, "Liberation Sans", sans-serif',
@@ -489,11 +507,8 @@ export function renderSvg(st, s, opts = {}) {
       const z = +st.holeZone;
       const zr = { left: [0, 0, z, H], right: [W - z, 0, z, H], top: [0, 0, W, z] }[sc.edge];
       svg += `<rect x="${zr[0]}" y="${zr[1]}" width="${zr[2]}" height="${zr[3]}" fill="#2f80ed" fill-opacity="0.06"/>`;
-      const hs = holeShapes(st, sc);
-      svg += '<g fill="#3a4350" fill-opacity="0.82">';
-      hs.list.forEach(hh => {
-        svg += `<circle cx="${r3(hh.cx)}" cy="${r3(hh.cy)}" r="${hs.r}"/><rect x="${r3(hh.slot[0])}" y="${r3(hh.slot[1])}" width="${r3(hh.slot[2])}" height="${r3(hh.slot[3])}"/>`;
-      });
+      svg += `<g fill="${opts.holeFill || '#eef0f3'}" stroke="#aab2bb" stroke-width="0.15">`;
+      holePaths(st, sc).forEach(d => { svg += `<path d="${d}"/>`; });
       svg += '</g>';
     }
   }
