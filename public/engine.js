@@ -183,7 +183,7 @@ export function holeCount(st) {
   if (b === 'iso4') return L >= 250 ? 4 : 2;
   if (b !== 'atoma') return 0;
   if (!st.holes.autoCount) return Math.max(1, Math.round(st.holes.count));
-  return Math.max(2, Math.floor((L - 30) / (+st.holes.pitch || 25.4)) + 1);
+  return Math.max(2, Math.floor((L - 22) / (+st.holes.pitch || 25.4)) + 1);  // abgeglichen mit Atoma: A4 11, A5 8, A7 oben 3
 }
 const wirePitch = st => (st.holes.wire === '2:1' ? 12.7 : 8.467);
 
