@@ -207,7 +207,7 @@ async function callTool(name, args, request) {
     case 'price_quote': {
       const q = quote({ format: args.format, paper: args.paper, bind: args.bind, blocks: args.blocks, sheets: args.sheets, coverSheets: args.cover_sheets, duplex: args.duplex !== false, shipping: args.shipping !== false });
       const papers = Object.entries(PAPERS).map(([k, p]) => `${k}: ${p.name}, ${p.desc}`).join('\n');
-      return { content: [text(`Richtpreis: ${q.total.toFixed(2)} € (${q.sheets} Blatt ${q.format}, ${q.paper}, ${q.bindLabel}, ${q.duplex ? 'beidseitig' : 'einseitig'}, Versand ${q.shipping.eur.toFixed(2)} € als ${q.shipping.name}). Pro Blatt ${q.perSheet.toFixed(2)} €, Aufschlag ${q.markupPct} % (${q.tier}). Mengenrabatt: Aufschlag ${TIERS.map(t => `${t.label} ${Math.round(t.markup * 100)} %`).join(', ')}. Kleinunternehmer, keine Umsatzsteuer. Bestellung nur auf Anfrage über die App (Schritt Fertig).\n\nPapiere:\n${papers}`)], structuredContent: q };
+      return { content: [text(`Richtpreis: ${q.total.toFixed(2)} € netto, ${q.gross.toFixed(2)} € inkl. 19 % USt (${q.sheets} Blatt ${q.format}, ${q.paper}, ${q.bindLabel}, ${q.duplex ? 'beidseitig' : 'einseitig'}, Versand ${q.shipping.eur.toFixed(2)} € als ${q.shipping.name}). Pro Blatt ${q.perSheet.toFixed(2)} €, Aufschlag ${q.markupPct} % (${q.tier}). Mengenrabatt: Aufschlag ${TIERS.map(t => `${t.label} ${Math.round(t.markup * 100)} %`).join(', ')}. Alle Preise netto zzgl. 19 % USt. Bestellung nur auf Anfrage über die App (Schritt Fertig).\n\nPapiere:\n${papers}`)], structuredContent: q };
     }
 
     case 'render_preview': {

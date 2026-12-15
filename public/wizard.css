@@ -294,3 +294,4 @@ a{color:var(--ink2)}
 .covertoggle input{width:18px; height:18px; accent-color:var(--ink)}
 @media (max-width:980px){ .recipes.gallery.types{grid-template-columns:repeat(3, minmax(0,1fr))} }
 .fan{height:78%; margin-top:10%}
+.pricebox strong em{font-style:normal; font-size:13px; font-weight:600; color:var(--mute)}

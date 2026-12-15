@@ -412,7 +412,8 @@ function orderBox() {
       <label class="f cb full"><input type="checkbox" data-k="shipping"${order.shipping ? ' checked' : ''}><span>Versand in Deutschland</span></label>
     </div>
     <div class="quote">
-      <div class="q-total"><span>Richtpreis</span><strong>${eur(q.total)}</strong></div>
+      <div class="q-total"><span>Richtpreis netto</span><strong>${eur(q.total)}</strong></div>
+      <div class="q-row"><span>inkl. 19 % USt</span><span>${eur(q.gross)}</span></div>
       <div class="q-row"><span>${q.sheets} Blatt ${q.format}${custom ? ' (eigenes Maß, wie A5 gerechnet)' : ''}, ${state.back.on ? 'beidseitig' : 'einseitig'}</span><span>${eur(q.goods)}</span></div>
       <div class="q-row"><span>pro Block (${blockSheets()} Blatt)</span><span>${eur(q.goods / order.blocks)}</span></div>
       <div class="q-row"><span>${q.shipping.name} (${q.shipping.grams} g)</span><span>${eur(q.shipping.eur)}</span></div>
@@ -422,7 +423,7 @@ function orderBox() {
         <div class="q-row"><span>Zeit: Einrichten, Schneiden, Binden (${q.minutes} Min.)</span><span>${eur(q.breakdown.labor)}</span></div>
         <div class="q-row"><span>Verpackung</span><span>${eur(q.breakdown.packaging)}</span></div>
         <div class="q-row"><span>Aufschlag ${q.markupPct} % (${q.tier})</span><span>${eur(q.breakdown.markup)}</span></div>
-        <p class="mini">Mengenrabatt: Der Aufschlag sinkt von ${Math.round(TIERS[0].markup * 100)} % auf ${Math.round(TIERS[TIERS.length - 1].markup * 100)} % ${TIERS[TIERS.length - 1].label.replace('ab ', 'ab ')}. Mindestens ${MIN_ORDER_SHEETS} Blatt. Kleinunternehmer, keine Umsatzsteuer.</p>
+        <p class="mini">Mengenrabatt: Der Aufschlag sinkt von ${Math.round(TIERS[0].markup * 100)} % auf ${Math.round(TIERS[TIERS.length - 1].markup * 100)} % ${TIERS[TIERS.length - 1].label.replace('ab ', 'ab ')}. Mindestens ${MIN_ORDER_SHEETS} Blatt. Alle Preise netto zzgl. 19 % USt.</p>
       </details>
     </div>
     <button type="button" class="${askOpen ? '' : 'primary '}wide" data-act="ask">${askOpen ? 'Abbrechen' : 'Druck anfragen'}</button>`;
@@ -444,7 +445,7 @@ let askOpen = false;
 async function requestText() {
   const q = orderQuote();
   const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
-  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nBindung: ${BINDINGS[state.bind].name}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)}${state.logo ? '\nLogo: als Anhang dabei' : ''}`;
+  const summary = `Design: ${state.name}\nFormat: ${q.format}, ${state.back.on ? 'beidseitig' : 'einseitig'}\nBindung: ${BINDINGS[state.bind].name}\nPapier: ${q.paper}\nMenge: ${order.blocks} Blöcke à ${blockSheets()} Blatt (${q.sheets} Blatt)\nAufbau je Block: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}\nVersand: ${order.shipping ? 'ja, nach Deutschland' : 'nein, Abholung'}\nRichtpreis laut Rechner: ${eur(q.total)} netto, ${eur(q.gross)} inkl. 19 % USt${state.logo ? '\nLogo: als Anhang dabei' : ''}`;
   return { link, summary };
 }
 async function askPrint() { askOpen = !askOpen; buildPanel(); if (askOpen) { const f = document.querySelector('.ask-form input[name="name"]'); if (f) f.focus(); } }

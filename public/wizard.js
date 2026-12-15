@@ -302,13 +302,13 @@ function stepDone(c) {
       <h3>Drucken lassen <small>gedruckt, geschnitten, mit Atoma-Lochung</small></h3>
       ${order.sent ? `<p class="ok">Danke! Die Anfrage ist raus, ich melde mich per Mail.</p>` : `
       <div class="row"><span>Papier</span><div class="segs" id="paper">${[['office80', '80 g'], ['premium100', 'Premium'], ['recycling100', 'Recycling'], ['natur120', 'Natur 120']].map(([k, l]) => `<button type="button" data-v="${k}" class="${order.paper === k ? 'on' : ''}" title="${esc(PAPERS[k].name + ': ' + PAPERS[k].desc)}">${l}</button>`).join('')}</div></div>
-      <div class="row"><span>Blöcke</span><div class="qty"><div class="stepper"><button type="button" id="minus">−</button><input id="blocks" type="number" min="1" max="500" value="${order.blocks}" inputmode="numeric"><button type="button" id="plus">+</button></div><div class="pricebox"><strong>${eur(q.total)}</strong><span>${eur(q.goods / order.blocks)} pro Block, inkl. Versand</span></div></div></div>
+      <div class="row"><span>Blöcke</span><div class="qty"><div class="stepper"><button type="button" id="minus">−</button><input id="blocks" type="number" min="1" max="500" value="${order.blocks}" inputmode="numeric"><button type="button" id="plus">+</button></div><div class="pricebox"><strong>${eur(q.total)} <em>netto</em></strong><span>${eur(q.gross)} inkl. 19 % USt · ${eur(q.goods / order.blocks)} netto pro Block, Versand inklusive</span></div></div></div>
       <form id="ask" class="ask">
         <div class="two"><input name="name" placeholder="Name" autocomplete="name" required maxlength="100"><input name="email" type="email" placeholder="E-Mail" autocomplete="email" required maxlength="200"></div>
         <input name="note" placeholder="Nachricht, z. B. Wunschtermin (optional)" maxlength="2000">
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
         <button class="primary" ${order.sending ? 'disabled' : ''}>${order.sending ? 'Sende …' : 'Unverbindlich anfragen'}</button>
-        <p class="fine">Logo und Druckdatei gehen automatisch mit. Ringe und Umschlag nicht enthalten. Kleinunternehmer, keine USt.</p>
+        <p class="fine">Logo und Druckdatei gehen automatisch mit. Ringe und Umschlag nicht enthalten. Alle Preise zzgl. 19 % USt.</p>
       </form>`}
     </div>
     <div class="choice slim"><h3>Selbst drucken</h3><div class="btns"><button type="button" id="pdf1">PDF Druckerei</button><button type="button" id="pdf2">PDF zu Hause (A4)</button><button type="button" id="share">Link teilen</button></div></div>`));
@@ -335,7 +335,7 @@ async function sendRequest(fd, q) {
   try {
     const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
     const summary = [`Design: ${state.name}`, `Block: ${caption()}`, `Aufbau: ${state.pages.map(p => `${p.count} × ${p.name || PATTERN_NAMES[p.pattern.type]}`).join(', ')}`,
-      `Bindung: ${BINDINGS[state.bind].name}`, `Papier: ${q.paper}`, `Menge: ${order.blocks} Blöcke (${q.sheets} Blatt)`, `Richtpreis: ${eur(q.total)}`].join('\n');
+      `Bindung: ${BINDINGS[state.bind].name}`, `Papier: ${q.paper}`, `Menge: ${order.blocks} Blöcke (${q.sheets} Blatt)`, `Richtpreis: ${eur(q.total)} netto, ${eur(q.gross)} inkl. 19 % USt`].join('\n');
     const pdf = await printPdf(state, measure);
     const pdfB64 = pdf.blob.size < 7e6 ? await blobToDataUrl(pdf.blob) : '';
     const res = await fetch('/api/anfrage', { method: 'POST', headers: { 'Content-Type': 'application/json' },

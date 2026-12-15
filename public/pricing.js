@@ -1,6 +1,7 @@
 /* Preisrechner für Druck und Lochung auf Anfrage (selbst gedruckt, Kosten plus Aufschlag).
-   Alle Werte sind Annahmen und hier zentral anpassbar. Preise in Euro, brutto gleich netto
-   (Kleinunternehmer nach § 19 UStG, keine Umsatzsteuer ausgewiesen). */
+   Alle Werte sind Annahmen und hier zentral anpassbar. Kosten und Preise netto in Euro,
+   dazu 19 % Umsatzsteuer (vat, gross). */
+export const VAT = 0.19;
 
 export const PAPERS = {
   office80:  { name: 'Standard 80 g/m²', desc: 'Glattes Kopierpapier, weiß', gsm: 80, eurPerA4: 0.012, perPunch: 6 },
@@ -80,7 +81,8 @@ export function quote(opts) {
   const cost = material + print + labor + bindEur + COST.packaging;
   const tier = [...TIERS].reverse().find(t => sheets >= t.from);
   const goods = cost * (1 + tier.markup);
-  const total = goods + ship.eur;
+  const total = goods + ship.eur;                 // netto
+  const vat = total * VAT;
   const round = v => Math.round(v * 100) / 100;
   return {
     format, paper: paper.name, sheets, coverSheets, duplex, a4Sheets: a4, strokes, minutes: Math.round(minutes),
@@ -88,7 +90,7 @@ export function quote(opts) {
     breakdown: { material: round(material + bindEur), print: round(print), labor: round(labor), packaging: COST.packaging, markup: round(goods - cost) },
     markupPct: Math.round(tier.markup * 100), tier: tier.label,
     goods: round(goods), perSheet: round(goods / sheets), per50: round(goods / sheets * 50),
-    shipping: { ...ship, grams: Math.round(grams) }, total: round(total)
+    shipping: { ...ship, grams: Math.round(grams) }, total: round(total), vat: round(vat), gross: round(total + vat), vatRate: VAT
   };
 }
 
