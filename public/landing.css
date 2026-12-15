@@ -151,3 +151,13 @@ section{padding:clamp(52px, 8vw, 104px) clamp(18px, 5vw, 64px); max-width:1220px
   .tabbar .tabs{display:flex; width:100%}
   .tabbar .tabs button{flex:1; padding:8px 6px; font-size:.9rem}
 }
+
+/* Kollektionen klickbar */
+.cards figure[data-r]{cursor:zoom-in}
+.cards figure[data-r]:focus-visible{outline:3px solid var(--coral); outline-offset:3px}
+/* Kopieren bei Befehlen */
+.code pre{position:relative; padding-right:96px}
+.code pre .copy{position:absolute; top:50%; right:8px; transform:translateY(-50%); font:inherit; font-family:system-ui, sans-serif; font-size:12.5px; font-weight:600; border:0; border-radius:8px; padding:6px 10px; background:#fff; color:var(--ink); cursor:pointer; opacity:0; transition:opacity .15s}
+.code pre:hover .copy,.code pre .copy:focus-visible,.code pre .copy.ok{opacity:1}
+.code pre .copy.ok{background:#1f8a5b; color:#fff}
+@media (hover:none){ .code pre .copy{opacity:1} }
