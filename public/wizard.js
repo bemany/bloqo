@@ -592,8 +592,14 @@ async function restoreRef() {
 }
 /* Teilen-Link: Design plus Bestellung (Papier, Anzahl), öffnet direkt bei Schritt 3 */
 async function shareLink() {
-  // /s/… liefert Messengern ein Vorschaubild der Seite und leitet sofort in den Designer weiter
-  return `${location.origin}/s/${await encodeShare(state)}?o=${encodeURIComponent(order.paper)}.${order.blocks}`;
+  const d = await encodeShare(state), o = `${order.paper}.${order.blocks}`;
+  // Kurzlink (ein Jahr gespeichert); klappt das nicht, der lange Link mit dem Design in der Adresse
+  try {
+    const r = await fetch('/api/kurz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d, o }) });
+    const out = r.ok ? await r.json() : null;
+    if (out && out.url) return out.url;
+  } catch (e) { /* langer Link */ }
+  return `${location.origin}/s/${d}?o=${encodeURIComponent(o)}`;
 }
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));

@@ -3,10 +3,16 @@
 import { decodeShare } from '../../public/engine.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export async function onRequest({ request, params }) {
+export async function onRequest({ request, params, env }) {
   const url = new URL(request.url);
-  const token = String(params.token || '');
-  const o = /^[a-z0-9]{1,30}\.\d{1,3}$/.test(url.searchParams.get('o') || '') ? url.searchParams.get('o') : '';
+  let token = String(params.token || '');
+  let o = /^[a-z0-9]{1,30}\.\d{1,3}$/.test(url.searchParams.get('o') || '') ? url.searchParams.get('o') : '';
+  // Kurzlink: ID im KV nachschlagen
+  if (/^[0-9A-Za-z]{8}$/.test(token)) {
+    const rec = env.LINKS ? await env.LINKS.get(token, 'json') : null;
+    if (!rec) return new Response('Dieser Link ist abgelaufen oder unbekannt. Designs bleiben ein Jahr gespeichert.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    token = rec.d; o = rec.o || o;
+  }
   let title = 'Notizblock mit eigenem Logo', desc = 'Gestaltet mit Bloqo. Öffnen, anpassen und drucken lassen.';
   try {
     const d = (await decodeShare(token)).design;
