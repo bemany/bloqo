@@ -377,3 +377,7 @@ a{color:var(--ink2)}
 
 .scheme.custom i.solid{background:var(--x, #888)}
 .pop .ptitle{margin:0 0 8px; font-size:12px; font-weight:700; color:var(--mute)}
+
+/* Schriften: Website-Schriften und Standard als Knöpfe, weitere als Liste */
+.segs select.morefonts{flex:1; min-width:0; border:0; background:transparent; font:inherit; font-weight:600; color:var(--mute); padding:6px 8px; border-radius:9px; cursor:pointer; text-align:center}
+.segs select.morefonts.on{background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08)}

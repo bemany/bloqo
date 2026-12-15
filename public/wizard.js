@@ -125,7 +125,15 @@ function recipeIn(id) {
 const STEPS = ['Logo', 'Block', 'Fertig'];
 let fontLoading = false;
 function render() {
-  if (state.brandFont && !fontReady() && !fontLoading) { fontLoading = true; ensureFonts(state).then(() => { fontLoading = false; render(); }); }
+  // Schrift nachladen; schlägt das fehl, zurück auf Standard statt endlos neu zu zeichnen
+  if (state.brandFont && !fontReady() && !fontLoading) {
+    fontLoading = true;
+    ensureFonts(state).then(ok => {
+      fontLoading = false;
+      if (!ok) { toast(`Die Schrift ${state.brandFont.family} ließ sich nicht laden, wir nehmen die Standardschrift.`); state.brandFont = null; if (state.header.font === 'brand') state.header.font = 'sans'; }
+      render();
+    });
+  }
   sessionStorage.setItem('bloqo-step', step);
   $('progress').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'done' : ''}"><button type="button" data-s="${i}"><b>${i + 1}</b>${s}</button></li>`).join('');
   $('progress').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.s));
@@ -207,18 +215,37 @@ const logoRef = l => l ? (l.url || 'inline:' + brand.logos.indexOf(l)) : '';
 const headMode = () => state.header.useLogo === false ? 'text' : state.header.textWithLogo ? 'both' : 'logo';
 
 /* Schriftwahl: freie Website-Schriften oder Standard */
+/* Freie, gut druckbare Schriften, falls die Website keine liefert oder man etwas anderes möchte */
+const MORE_FONTS = [
+  { name: 'Inter', category: 'sans-serif' }, { name: 'Montserrat', category: 'sans-serif' }, { name: 'Nunito', category: 'sans-serif' },
+  { name: 'Space Grotesk', category: 'sans-serif' }, { name: 'Work Sans', category: 'sans-serif' }, { name: 'DM Sans', category: 'sans-serif' },
+  { name: 'Lora', category: 'serif' }, { name: 'Merriweather', category: 'serif' }, { name: 'Playfair Display', category: 'serif' },
+  { name: 'Roboto Slab', category: 'serif' }, { name: 'Caveat', category: 'handwriting' }
+];
 function fontRow(F) {
-  const opts = [...((brand && brand.freeFonts) || []).map(f => ({ id: f.name, label: f.name, f })), ...(!brand && state.brandFont ? [{ id: state.brandFont.family, label: state.brandFont.family, f: { name: state.brandFont.family, category: state.brandFont.category } }] : []), { id: '_std', label: 'Standard' }];
-  opts.forEach(o => {
-    const on = o.id === '_std' ? state.header.font !== 'brand' : state.header.font === 'brand' && state.brandFont && state.brandFont.family === o.id;
-    const b = document.createElement('button'); b.type = 'button'; b.className = on ? 'on' : ''; b.textContent = o.label;
-    b.onclick = async () => {
-      if (o.id === '_std') { state.header.font = 'sans'; render(); return; }
-      state.brandFont = { family: o.f.name, category: o.f.category }; state.header.font = 'brand';
-      await ensureFonts(state); render();
-    };
+  const site = ((brand && brand.freeFonts) || []).map(f => ({ id: f.name, label: f.name, f }));
+  const cur = state.header.font === 'brand' && state.brandFont ? state.brandFont.family : '_std';
+  const pickFont = async f => {
+    if (!f) { state.header.font = 'sans'; render(); return; }
+    const prev = { brandFont: state.brandFont, font: state.header.font };
+    state.brandFont = { family: f.name, category: f.category };
+    if (!(await ensureFonts(state))) { Object.assign(state, { brandFont: prev.brandFont }); state.header.font = prev.font; await ensureFonts(state); toast(`Die Schrift ${f.name} ließ sich gerade nicht laden.`); render(); return; }
+    state.header.font = 'brand'; render();
+  };
+  [...site, { id: '_std', label: 'Standard' }].forEach(o => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = o.id === cur ? 'on' : ''; b.textContent = o.label;
+    if (o.f) b.title = 'Schrift von eurer Website';
+    b.onclick = () => pickFont(o.f);
     F.appendChild(b);
   });
+  // Weitere Schriften als Auswahlliste, damit die Zeile kurz bleibt
+  const more = MORE_FONTS.filter(f => !site.some(o => o.id === f.name));
+  if (cur !== '_std' && !site.some(o => o.id === cur) && !more.some(f => f.name === cur)) more.unshift({ name: cur, category: state.brandFont.category });
+  const sel = document.createElement('select'); sel.className = 'morefonts' + (more.some(f => f.name === cur) ? ' on' : '');
+  sel.setAttribute('aria-label', 'Weitere Schriften');
+  sel.innerHTML = `<option value="">Weitere …</option>` + more.map(f => `<option value="${esc(f.name)}" ${f.name === cur ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  sel.onchange = () => { const f = more.find(x => x.name === sel.value); if (f) pickFont(f); };
+  F.appendChild(sel);
 }
 
 /* Schritt 1: Logo */
