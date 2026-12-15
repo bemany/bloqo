@@ -374,3 +374,6 @@ a{color:var(--ink2)}
 .pricebox .pp em{font-style:normal; font-size:11.5px; font-weight:600; color:var(--mute)}
 .pricebox small{font-size:11.5px; color:var(--mute)}
 @media (max-width:720px){ .pricebox .pp strong{font-size:19px} }
+
+.scheme.custom i.solid{background:var(--x, #888)}
+.pop .ptitle{margin:0 0 8px; font-size:12px; font-weight:700; color:var(--mute)}

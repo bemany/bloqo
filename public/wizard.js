@@ -4,7 +4,7 @@ import { DEFAULTS, FAMILY, MM, sanitize, renderSvg, pageDesign, encodeShare, dec
 import { PAPERS, quote, eur } from './pricing.js';
 import { ensureFonts, measureWith, textPath, fontReady, loadFont } from './fontkit.js';
 import { printPdf, homePdf } from './exporter.js';
-import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite, prepareGraphic } from './brandkit.js';
+import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite, prepareGraphic, tint } from './brandkit.js';
 
 const STORE_KEY = 'atoma-notiz-design-v1';
 const $ = id => document.getElementById(id);
@@ -149,30 +149,50 @@ function schemeRow(D) {
     b.onclick = () => { applyScheme(state, sc); curScheme = sc; render(); };
     D.appendChild(b);
   });
-  // Eigene Farbe: Feld mit druckbaren Farben und Hex-Eingabe statt des Browser-Wählers
-  const wrap = document.createElement('div'); wrap.className = 'pickwrap';
-  const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'scheme custom' + (state.scheme === 'eigen' ? ' on' : '');
-  const sw = document.createElement('i'); if (state.scheme === 'eigen') sw.style.background = state.accent;
-  pick.append(sw, document.createTextNode('Eigene'));
-  const pop = document.createElement('div'); pop.className = 'pop'; pop.hidden = true;
-  pop.innerHTML = `<div class="pal"></div><label class="hexrow"><span>#</span><input maxlength="7" spellcheck="false" value="${state.accent.replace('#', '')}"><button type="button" class="primary">OK</button></label><p class="pnote"></p>`;
-  const setCustom = hex => {
+  // Eigene Farben: Akzent (Linien, Kopflinie, Kästchen) und Text getrennt, je mit druckbarer Palette und Hex-Eingabe
+  const setAccent = hex => {
     const p = printable(hex);
     curScheme = { id: 'eigen', name: 'Eigene', accent: p, text: state.header.color || '#1d232b', line: (curScheme && curScheme.line !== '#bcc3cb') ? printableLine(p) : '#bcc3cb' };
     applyScheme(state, curScheme);
+    return p;
+  };
+  const setTextCol = hex => {
+    const p = printable(hex);
+    state.header.color = p; state.footer.color = tint(p, 0.45); state.scheme = 'eigen';
+    if (curScheme) curScheme = Object.assign({}, curScheme, { id: 'eigen', text: p });
+    return p;
+  };
+  D.appendChild(colorPicker('Akzent', () => state.accent, setAccent, state.scheme === 'eigen'));
+  D.appendChild(colorPicker('Text', () => state.header.color || '#1d232b', setTextCol, state.scheme === 'eigen'));
+}
+
+// Klick daneben schließt offene Farbfelder
+document.addEventListener('click', () => document.querySelectorAll('.pop').forEach(o => { o.hidden = true; }));
+
+/* Farbknopf mit Feld aus druckbaren Farben und Hex-Eingabe statt des Browser-Wählers */
+function colorPicker(label, get, set, on) {
+  const wrap = document.createElement('div'); wrap.className = 'pickwrap';
+  const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'scheme custom' + (on ? ' on' : '');
+  pick.title = label === 'Text' ? 'Farbe für Titel, Datum und Fußzeile' : 'Farbe für Kopflinie, Beschriftungen und Linien';
+  const sw = document.createElement('i'); sw.className = 'solid'; sw.style.background = get();
+  pick.append(sw, document.createTextNode(label));
+  const pop = document.createElement('div'); pop.className = 'pop'; pop.hidden = true;
+  pop.innerHTML = `<p class="ptitle">${label === 'Text' ? 'Textfarbe' : 'Akzentfarbe'}</p><div class="pal"></div><label class="hexrow"><span>#</span><input maxlength="7" spellcheck="false" value="${get().replace('#', '')}"><button type="button" class="primary">OK</button></label><p class="pnote"></p>`;
+  const choose = hex => {
+    const p = set(hex);
+    sw.style.background = p;
     pop.querySelector('.pnote').textContent = p !== hex.toLowerCase() ? `Für den Druck angepasst: ${p}` : 'Gut druckbar.';
     renderShow(); save();
   };
-  PRINT_PALETTE.forEach(h => { const d = document.createElement('button'); d.type = 'button'; d.title = h; d.style.background = h; d.className = state.accent === h ? 'on' : ''; d.onclick = () => { setCustom(h); render(); }; pop.querySelector('.pal').appendChild(d); });
+  PRINT_PALETTE.forEach(h => { const d = document.createElement('button'); d.type = 'button'; d.title = h; d.style.background = h; d.className = get() === h ? 'on' : ''; d.onclick = () => { choose(h); render(); }; pop.querySelector('.pal').append(d); });
   const hexIn = pop.querySelector('input');
-  const applyHex = () => { const v = '#' + hexIn.value.replace(/[^0-9a-f]/gi, '').slice(0, 6); if (v.length === 7) { setCustom(v); render(); } else pop.querySelector('.pnote').textContent = 'Bitte sechs Zeichen, z. B. 1f3a5f.'; };
+  const applyHex = () => { const v = '#' + hexIn.value.replace(/[^0-9a-f]/gi, '').slice(0, 6); if (v.length === 7) { choose(v); render(); } else pop.querySelector('.pnote').textContent = 'Bitte sechs Zeichen, z. B. 1f3a5f.'; };
   pop.querySelector('.hexrow button').onclick = applyHex;
   hexIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyHex(); } };
-  pick.onclick = e => { e.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) hexIn.focus(); };
+  pick.onclick = e => { e.stopPropagation(); document.querySelectorAll('.pop').forEach(o => { if (o !== pop) o.hidden = true; }); pop.hidden = !pop.hidden; if (!pop.hidden) hexIn.focus(); };
   pop.onclick = e => e.stopPropagation();
-  document.addEventListener('click', () => { pop.hidden = true; }, { once: true });
   wrap.append(pick, pop);
-  D.appendChild(wrap);
+  return wrap;
 }
 
 /* Marke ergänzen: freie Schriften (Google Fonts) und aufbereitete Hintergrundgrafiken */
@@ -601,8 +621,15 @@ async function shareLink() {
 }
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  if (!p.get('d') && !p.get('logo')) return;
+  if (!p.get('d') && !p.get('logo') && !p.get('site')) return;
   history.replaceState(null, '', location.pathname);
+  // Von der Landingpage: Website schon eingetragen, direkt holen
+  const site = (p.get('site') || '').trim().slice(0, 200);
+  if (site && !p.get('d')) {
+    step = 0; render();
+    const f = $('f-site'); if (f) { $('site').value = site; f.requestSubmit(); }
+    return;
+  }
   try {
     if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 2; await restoreRef(); }
     const o = /^([a-z0-9]{1,30})\.(\d{1,3})$/.exec(p.get('o') || '');
