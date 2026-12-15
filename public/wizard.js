@@ -29,6 +29,7 @@ const contentIndex = d => Math.max(0, d.pages.findIndex(p => p.pattern.type !== 
 const BIND_SHORT = { atoma: 'Atoma-Lochung', wire: 'Spiralbindung', iso2: 'Abheftlochung', iso4: 'Abheftlochung', glue: 'Abreißblock', none: 'lose Blätter' };
 
 /* ---------- Mockup: Blattstapel mit Bindung ---------- */
+let mockSeq = 0;
 function mockup(d, idx = contentIndex(d), bg = '#ebe8e1') {
   const pd = pageDesign(d, idx);
   let page = renderSvg(pd, 'front', { guides: true, holes: d.bind !== 'glue', zoneTint: false, holeFill: bg, measure }).svg;
@@ -40,6 +41,7 @@ function mockup(d, idx = contentIndex(d), bg = '#ebe8e1') {
   const n = d.bind === 'glue' ? 3 : 2;
   for (let i = n; i >= 1; i--) back += `<rect x="${i * 1.1}" y="${i * 1.1}" width="${W}" height="${H}" fill="${d.bind === 'glue' && i === n ? '#8a7d6b' : '#fbfaf7'}" stroke="#d8d4cb" stroke-width="0.25"/>`;
   let bind = '', defs = '';
+  const gid = 'silver' + (++mockSeq);
   const along = (pos, u0, du, w) => m.edge === 'top' ? `x="${pos - w / 2}" y="${u0}" width="${w}" height="${du}"` : `x="${u0}" y="${pos - w / 2}" width="${du}" height="${w}"`;
   if (d.bind === 'glue') {
     bind = m.edge === 'top'
@@ -47,11 +49,11 @@ function mockup(d, idx = contentIndex(d), bg = '#ebe8e1') {
       : `<rect x="-2.4" y="-0.6" width="5" height="${H + n * 1.1 + 1.2}" rx="0.8" fill="#262b33"/>`;
   }
   // Silberne Ringe und Spirale mit Glanzkante
-  if (d.bind === 'wire') bind = m.list.map(p => `<rect ${along(p, -5.2, 10.5, 2.2)} rx="1.1" fill="url(#silver)" stroke="#8d939b" stroke-width="0.15"/>`).join('');
-  if (d.bind === 'atoma') bind = m.list.map(p => `<rect ${along(p, -7.5, 14, 5.4)} rx="2.7" fill="url(#silver)" stroke="#8d939b" stroke-width="0.2"/><rect ${along(p, -6.3, 11.6, 1)} rx="0.5" fill="#ffffff" opacity=".75"/>`).join('');
+  if (d.bind === 'wire') bind = m.list.map(p => `<rect ${along(p, -5.2, 10.5, 2.2)} rx="1.1" fill="url(#${gid})" stroke="#8d939b" stroke-width="0.15"/>`).join('');
+  if (d.bind === 'atoma') bind = m.list.map(p => `<rect ${along(p, -7.5, 14, 5.4)} rx="2.7" fill="url(#${gid})" stroke="#8d939b" stroke-width="0.2"/><rect ${along(p, -6.3, 11.6, 1)} rx="0.5" fill="#ffffff" opacity=".75"/>`).join('');
   defs = m.edge === 'top'
-    ? '<defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>'
-    : '<defs><linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>';
+    ? '<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>'
+    : '<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ea4ac"/><stop offset=".35" stop-color="#eef1f4"/><stop offset=".6" stop-color="#c4c9d0"/><stop offset="1" stop-color="#8e949c"/></linearGradient></defs>';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-padL} ${-padT} ${W + padL + padR} ${H + padT + padB}">${defs}${back}${page}${bind}</svg>`;
 }
 function caption(d = state) {
@@ -65,6 +67,14 @@ function renderShow() {
 }
 
 const withScheme = d => { if (curScheme) applyScheme(d, curScheme); return d; };
+/* Vorlage im gewählten Format und Umfang */
+function recipeIn(id) {
+  const fmt = state.format, std = STANDARD_SHEETS[fmt] || 72;
+  const cur = blockSheets(), factor = cur / std;
+  const d = applyRecipe(state, id);
+  d.format = fmt;
+  return withScheme(scaleBlock(d, Math.max(4, Math.round((STANDARD_SHEETS[fmt] || 72) * (Math.abs(factor - 1) < 0.05 ? 1 : factor)))));
+}
 
 /* ---------- Schritte ---------- */
 const STEPS = ['Logo', 'Block', 'Fertig'];
@@ -153,13 +163,13 @@ function stepLogo(c) {
 
 /* Schritt 2: Block */
 function stepBlock(c) {
-  c.append(html(`<h1>Was für ein Block?</h1><p class="lead">Bewährte Vorlagen mit eurem Logo, gelocht für Atoma-Ringbücher. Ein Klick genügt.</p><div class="recipes" id="recipes"></div>`));
-  const R = $('recipes');
+  c.append(html(`<h1>Was für ein Block?</h1><p class="lead">Bewährte Vorlagen mit eurem Logo, gelocht für Atoma-Ringbücher. Erst Format und Umfang, dann die Vorlage.</p>`));
+  const R = document.createElement('div'); R.className = 'recipes'; R.id = 'recipes';
   RECIPES.filter(r => r.id !== 'frei').forEach(r => {
-    const d = withScheme(applyRecipe(state, r.id));
+    const d = recipeIn(r.id);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe' + (state.recipe === r.id ? ' on' : '');
     b.innerHTML = `<div class="mini">${mockup(d, contentIndex(d), '#f4f2ed')}</div><b>${esc(r.name)}</b><small>${esc(caption(d))}</small>`;
-    b.onclick = () => { state = withScheme(applyRecipe(state, r.id)); render(); };
+    b.onclick = () => { state = recipeIn(r.id); render(); };
     R.appendChild(b);
   });
   const r = RECIPES.find(x => x.id === state.recipe);
@@ -172,6 +182,7 @@ function stepBlock(c) {
     <div class="row top"><span>Inhalt</span><ul class="plist">${state.pages.map(p => `<li><b>${p.count}×</b> ${esc(p.name || PATTERN_NAMES[p.pattern.type])}</li>`).join('')}</ul></div>
     <p class="hint">${state.format === 'A6' ? 'A6 hat wie bei Atoma standardmäßig 60 Blatt (120 Seiten).' : 'Standard wie bei Atoma-Notizbüchern: 72 Blatt, also 144 Seiten.'} Seiten einzeln zusammenstellen, andere Bindungen oder Lineaturen: im <a href="/editor/">Experten-Editor</a>.</p></div>`);
   c.append(card);
+  c.append(R);
   $('fmt').querySelectorAll('button').forEach(b => b.onclick = () => { state.format = b.dataset.v; scaleBlock(state, STANDARD_SHEETS[state.format] || 72); render(); });
   $('cnt').querySelectorAll('button').forEach(b => b.onclick = () => { scaleBlock(state, +b.dataset.v); render(); });
   c.append(cta('Weiter: Fertig', () => go(2), () => go(0)));

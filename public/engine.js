@@ -577,16 +577,19 @@ function itemsToSvg(items) {
   }).join('');
 }
 
+let clipSeq = 0;
 /* opts: {bleed:bool, guides:bool, holes:bool, measure:fn} */
 export function renderSvg(st, s, opts = {}) {
   const bleed = opts.bleed ? +st.print.bleed : 0;
   const sc = buildScene(st, s, bleed, opts.measure);
   const { W, H } = sc;
   const TW = W + 2 * bleed, TH = H + 2 * bleed;
+  // eindeutige ID: mehrere Vorschauen auf einer Seite dürfen sich den Zuschnitt nicht teilen
+  const cid = 'clip' + (++clipSeq);
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-bleed} ${-bleed} ${TW} ${TH}" width="${TW}mm" height="${TH}mm">`;
-  svg += `<defs><clipPath id="clip"><rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}"/></clipPath></defs>`;
+  svg += `<defs><clipPath id="${cid}"><rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}"/></clipPath></defs>`;
   svg += `<rect x="${-bleed}" y="${-bleed}" width="${TW}" height="${TH}" fill="#fff"/>`;
-  svg += `<g clip-path="url(#clip)">${itemsToSvg(sc.items)}</g>`;
+  svg += `<g clip-path="url(#${cid})">${itemsToSvg(sc.items)}</g>`;
   if (opts.guides) {
     if (bleed) svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#e5484d" stroke-width="0.25" stroke-dasharray="1.5 1"/>`;
     if (opts.holes) {
