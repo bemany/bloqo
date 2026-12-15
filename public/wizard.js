@@ -286,8 +286,7 @@ function stepDone(c) {
     const link = `${location.origin}/app/#d=${await encodeShare(state)}`;
     try { await navigator.clipboard.writeText(link); toast(state.logo ? 'Link kopiert. Das Logo steckt nicht im Link.' : 'Link kopiert.'); } catch (e) { prompt('Link zum Design:', link); }
   });
-  const back = document.createElement('div'); back.className = 'cta'; back.innerHTML = '<button type="button" class="ghost">Zurück</button>';
-  back.firstChild.onclick = () => go(1); c.append(back);
+  // Zurück geht über die Schrittleiste oben, so bleibt alles ohne Scrollen sichtbar
 }
 
 async function sendRequest(fd, q) {
