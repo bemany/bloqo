@@ -302,7 +302,7 @@ function stepLogo(c) {
       curScheme = colorSchemes(brand, brand.best && brand.best.info)[0]; applyScheme(state, curScheme);
       await enrichBrand(brand);
       if (brand.freeFonts.length) { state.brandFont = { family: brand.freeFonts[0].name, category: brand.freeFonts[0].category }; state.header.font = 'brand'; await ensureFonts(state); }
-      state.ref = { site: v, logo: brand.best ? (brand.best.url || 'inline:' + brand.logos.indexOf(brand.best)) : '', decor: -1, decorPos: 'top' };
+      state.ref = { site: v, logo: brand.best ? (brand.best.url || 'inline:' + brand.logos.indexOf(brand.best)) : '', decor: -1, decorPos: 'top', recolor: brand.best && brand.best.recolored ? brand.best.recolorHex : '' };
     } catch (ex) { err = ex.message; }
     busy = false; render();
   };
@@ -334,7 +334,7 @@ function stepLogo(c) {
       b.className = 'logo' + (brand.picked === l ? ' on' : '') + (l.info.light ? ' dark' : '');
       b.title = l.info.light ? 'Helles Logo, wird für weißes Papier dunkel eingefärbt' : 'Dieses Logo nehmen';
       b.innerHTML = `<img alt="" src="${l.data}">`;
-      b.onclick = async () => { await applyLogo(state, l, brand); brand.picked = l; if (state.ref) state.ref.logo = logoRef(l); curScheme = colorSchemes(brand, l.info)[0]; applyScheme(state, curScheme); render(); };
+      b.onclick = async () => { await applyLogo(state, l, brand); brand.picked = l; if (state.ref) { state.ref.logo = logoRef(l); state.ref.recolor = l.recolored ? l.recolorHex : ''; } curScheme = colorSchemes(brand, l.info)[0]; applyScheme(state, curScheme); render(); };
       L.appendChild(b);
     });
     if (!cands.length || !brand || !brand.picked) { const cur = document.createElement('div'); cur.className = 'logo on'; cur.innerHTML = `<img alt="" src="${state.logo.src}">`; L.prepend(cur); }
@@ -410,7 +410,11 @@ function buildFromTypes(types, cover) {
   const d = JSON.parse(JSON.stringify(state));
   d.pages = [];
   if (cover) d.pages.push({ name: '', count: 1, header: false, pattern: patternFor('cover') });
-  PAGE_TYPES.filter(t => types.includes(t)).forEach(t => d.pages.push({ name: '', count: FIXED_COUNT[t] || 10, header: true, pattern: patternFor(t) }));
+  // bestehende Anzahl behalten, damit eigene Einstellungen beim Hinzufügen oder Entfernen erhalten bleiben
+  const had = t => state.pages.find(p => p.pattern.type === t);
+  const flexNow = state.pages.filter(p => p.pattern.type !== 'cover' && !FIXED_COUNT[p.pattern.type]);
+  const avg = flexNow.length ? Math.round(flexNow.reduce((a, p) => a + p.count, 0) / flexNow.length) : 10;
+  PAGE_TYPES.filter(t => types.includes(t)).forEach(t => { const h = had(t); d.pages.push(h ? Object.assign(JSON.parse(JSON.stringify(h)), { count: h.count }) : { name: '', count: FIXED_COUNT[t] || avg, header: true, pattern: patternFor(t) }); });
   d.recipe = 'eigen'; d.logo = state.logo;
   return withScheme(scaleBlock(d, target));
 }
@@ -447,7 +451,18 @@ function stepBlock(c) {
       const d = buildFromTypes([t], false);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'recipe pick' + (on ? ' on' : '');
       const label = PATTERN_NAMES[t].replace('Bullet Journal: ', '');
-      b.innerHTML = `<span class="check">${on ? '✓' : ''}</span><span class="zoom" role="button" tabindex="0" title="Groß ansehen" aria-label="${esc(label)} groß ansehen"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><div class="mini">${pageSvg(d, 0, '#ffffff')}</div><b>${esc(label)}</b>`;
+      b.innerHTML = `<span class="check">${on ? '✓' : ''}</span><span class="zoom" role="button" tabindex="0" title="Groß ansehen" aria-label="${esc(label)} groß ansehen"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><div class="mini">${pageSvg(d, 0, '#ffffff')}</div><b>${esc(label)}</b>${on ? `<span class="cntstep" title="Anzahl Blatt dieser Seite"><span role="button" tabindex="0" data-d="-1" aria-label="Weniger">−</span><em>${(state.pages.find(p => p.pattern.type === t) || {}).count || 0} Blatt</em><span role="button" tabindex="0" data-d="1" aria-label="Mehr">+</span></span>` : ''}`;
+      // Anzahl einzeln anpassen: der Block wird dadurch dünner oder dicker
+      b.querySelectorAll('.cntstep [data-d]').forEach(sp => {
+        const step = e => {
+          e.stopPropagation(); e.preventDefault();
+          const pg = state.pages.find(p => p.pattern.type === t); if (!pg) return;
+          const dir = +sp.dataset.d, by = pg.count >= 20 ? 4 : pg.count >= 8 ? 2 : 1;
+          pg.count = Math.max(1, Math.min(300, pg.count + dir * by)); render();
+        };
+        sp.onclick = step; sp.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') step(e); };
+      });
+      const cs = b.querySelector('.cntstep'); if (cs) cs.onclick = e => e.stopPropagation();
       const toggle = () => {
         const next = on ? cur.filter(x => x !== t) : [...cur, t];
         if (!next.length) { toast('Mindestens eine Seitenart muss drin sein.'); return; }

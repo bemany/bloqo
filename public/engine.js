@@ -138,7 +138,7 @@ export function sanitize(input, base) {
     ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: dc.pos === 'bottom' ? 'bottom' : 'top' } : null;
   const rf = d.ref;
   out.ref = rf && typeof rf.site === 'string' && /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(rf.site.replace(/^https?:\/\//, '')) && rf.site.length < 200
-    ? { site: rf.site.replace(/^https?:\/\//, '').slice(0, 200), logo: typeof rf.logo === 'string' ? rf.logo.slice(0, 600) : '', decor: Number.isInteger(rf.decor) ? Math.max(-1, Math.min(5, rf.decor)) : -1, decorPos: rf.decorPos === 'bottom' ? 'bottom' : 'top' } : null;
+    ? { site: rf.site.replace(/^https?:\/\//, '').slice(0, 200), logo: typeof rf.logo === 'string' ? rf.logo.slice(0, 600) : '', decor: Number.isInteger(rf.decor) ? Math.max(-1, Math.min(5, rf.decor)) : -1, decorPos: rf.decorPos === 'bottom' ? 'bottom' : 'top', recolor: typeof rf.recolor === 'string' && /^#[0-9a-f]{6}$/i.test(rf.recolor) ? rf.recolor : '' } : null;
   out.recipe = typeof d.recipe === 'string' && /^[a-z-]{1,20}$/.test(d.recipe) ? d.recipe : '';
   out.logo = null;
   const lg = d.logo;

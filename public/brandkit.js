@@ -116,7 +116,7 @@ export async function applyLogo(st, l, brand) {
   if (l.info && l.info.light) {
     const dark = (brand && (brand.colors.find(c => c.role === 'Text') || {}).hex) || '#16233a';
     st.logo = Object.assign(st.logo, { src: await recolorLogo(st.logo.src, dark) });
-    l.recolored = true;
+    l.recolored = true; l.recolorHex = dark;
   }
   st.header.on = true;
   st.header.title = '';

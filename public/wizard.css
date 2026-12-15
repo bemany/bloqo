@@ -369,3 +369,9 @@ a{color:var(--ink2)}
 .fontlist{padding:3px}
 .fontacts{display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line)}
 .fontacts .primary{padding:9px 16px}
+
+/* Anzahl je Seitenart bei „Einzelne Seiten“ */
+.recipe .cntstep{display:inline-flex; align-items:center; gap:2px; margin-top:6px; background:#f1efe9; border-radius:99px; padding:2px}
+.recipe .cntstep [data-d]{width:26px; height:26px; display:grid; place-items:center; border-radius:50%; background:#fff; font-weight:700; color:var(--ink); cursor:pointer; user-select:none}
+.recipe .cntstep [data-d]:hover{background:var(--ink); color:#fff}
+.recipe .cntstep em{font-style:normal; font-weight:600; font-size:13px; min-width:62px; text-align:center; color:var(--ink)}
