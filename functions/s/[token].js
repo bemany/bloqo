@@ -17,7 +17,7 @@ export async function onRequest({ request, params }) {
     desc = `${d.format} · ${sheets} Blatt · gestaltet mit Bloqo. Öffnen, anpassen und drucken lassen.`;
   } catch (e) { return Response.redirect(new URL('/app/', url).toString(), 302); }
   const app = `/app/#d=${token}${o ? '&o=' + o : ''}`;
-  const img = `${url.origin}/api/og?d=${token}`;
+  const img = `${url.origin}/api/og?d=${token}&v=2`; // v erhöhen, wenn sich das Bild ändert (Caches)
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <title>${esc(title)} · Bloqo</title>
 <meta name="robots" content="noindex">
