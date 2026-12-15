@@ -1,0 +1,253 @@
+/* Öffentlicher MCP-Server (Streamable HTTP, zustandslos, ohne Anmeldung).
+   Erstellt Notizblatt-Designs, rendert Vorschauen als SVG und liest Marken von Websites.
+   Es wird nichts gespeichert: Jede Anfrage steht für sich. */
+import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, pageSize, holeCount } from '../public/engine.js';
+import { extractBrand, resolveLogos, fetchImage, BrandError } from '../lib/brand.js';
+
+const SERVER = { name: 'atoma-notizblatt', title: 'Atoma Notizblatt Designer', version: '1.0.0' };
+const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Authorization',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id'
+};
+
+const INSTRUCTIONS = `Gestaltet Notizblätter für das Atoma Ringsystem (Firmengeschenke). Nichts wird gespeichert.
+Ablauf: Optional extract_brand mit der Website der Firma, dann create_design mit Vorlage, Texten, Farben und logo_url.
+create_design liefert einen Link zur Web-App, dort öffnet sich das Design und lässt sich als druckfertiges PDF exportieren.
+render_preview zeigt eine Seite als SVG. Die Löcher werden nie gedruckt, gelocht wird mit dem Atoma Locher.`;
+
+const designSchema = {
+  type: 'object',
+  description: 'Teil-Design. Nur die Felder angeben, die sich ändern. Alle Felder und Grenzen liefert get_design_options. Beispiel: {"format":"A5","pattern":{"type":"dots","spacing":5},"header":{"title":"ACME GmbH","subtitle":"Notizen"},"accent":"#c8102e","footer":{"text":"acme.de"}}',
+  additionalProperties: true
+};
+
+const TOOLS = [
+  {
+    name: 'list_presets',
+    title: 'Vorlagen auflisten',
+    description: 'Listet die fertigen Stilvorlagen (Lineatur, Farbkante, Kopf) mit kurzer Beschreibung.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  },
+  {
+    name: 'get_design_options',
+    title: 'Design-Optionen',
+    description: 'Beschreibt alle Felder eines Designs mit Standardwerten, erlaubten Werten und Bedeutung.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  },
+  {
+    name: 'extract_brand',
+    title: 'Marke von Website lesen',
+    description: 'Lädt eine öffentliche Website und liefert Firmenname, Logo-Kandidaten (als URL mit Maßen), Farbpalette und Schriften. Das Ergebnis enthält passende Argumente für create_design.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Website, z. B. "bemany.de" oder "https://www.example.com"' } }, required: ['url'], additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
+    name: 'create_design',
+    title: 'Design erstellen',
+    description: 'Erstellt ein vollständiges, geprüftes Design aus Vorlage und Änderungen. Liefert das Design als JSON (für den Import in der App), einen Link, der die App mit diesem Design öffnet, und Hinweise. Das Logo wird über logo_url eingebunden und beim Öffnen des Links geladen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        preset: { type: 'string', enum: Object.keys(PRESETS), description: 'Optionale Stilvorlage als Ausgangspunkt' },
+        design: designSchema,
+        base_design: { type: 'object', description: 'Optional: ein vorhandenes Design (z. B. aus der App heruntergeladen), auf das preset und design angewendet werden', additionalProperties: true },
+        logo_url: { type: 'string', description: 'Optional: öffentliche Bild-URL des Logos (PNG, JPG, WebP, GIF, SVG), z. B. aus extract_brand' },
+        include_preview: { type: 'boolean', description: 'Zusätzlich die Vorderseite als SVG zurückgeben', default: false }
+      },
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  },
+  {
+    name: 'render_preview',
+    title: 'Vorschau als SVG',
+    description: 'Rendert Vorder- oder Rückseite eines Designs als SVG in Millimetern (Endformat). Optional mit eingeblendeten Löchern.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        design: designSchema,
+        side: { type: 'string', enum: ['front', 'back'], default: 'front' },
+        logo_url: { type: 'string', description: 'Optional: Logo-URL, wird in die Vorschau eingebettet' },
+        show_holes: { type: 'boolean', default: false, description: 'Löcher als Orientierung einblenden (werden nie gedruckt)' }
+      },
+      required: ['design'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true }
+  }
+];
+
+const FIELD_DOCS = {
+  name: 'Name des Designs (Dateiname beim Export)',
+  format: 'A4, A5, A6, A7 oder custom (dann customW/customH in mm). Der Atoma Locher kann offiziell A4, A5, A6.',
+  orientation: 'portrait oder landscape',
+  binding: 'left: Lochung links, Rückseite rechts; top: Lochung oben',
+  holeZone: 'Freier Rand für die Löcher in mm',
+  margin: 'Rand an den übrigen Seiten in mm',
+  pattern: 'type: lined | grid | dots | todo | cornell | meeting | bujo-daily (Punktraster mit Zeichen-Legende) | bujo-week (7 Tagesfelder) | bujo-month (Tage 1 bis 31 plus Aufgaben) | bujo-habits (Habit-Tracker) | bujo-future (6 Monatsfelder) | blank; spacing in mm; color #rrggbb; weight Linienstärke mm; dot Punktgröße mm; marginLine/marginPos/marginColor für eine senkrechte Randlinie',
+  header: 'Kopf nur auf der Vorderseite: on, title, subtitle, font (sans|serif|mono, PDF nutzt Helvetica/Times/Courier), bold, titleSize/subSize in pt, color, align (left|center|right), logoPos (left|right), logoW mm, height mm, dateLabel (leer = kein Datumsfeld), rule (Trennlinie)',
+  footer: 'text (leer = aus), size pt, align, color',
+  accent: 'Akzentfarbe #rrggbb (Trennlinie, Kästchen, Farbkante)',
+  band: 'Farbkante: pos none | binding | outer | top, width mm',
+  bg: 'Papierton #rrggbb (#ffffff = weiß)',
+  watermark: 'Logo als Wasserzeichen: on, opacity 0 bis 1, size Prozent der Breite',
+  back: 'Rückseite: on (Lineatur gespiegelt), footer (Fußzeile auch hinten)',
+  print: 'bleed Beschnitt mm, marks Schnittmarken',
+  holes: 'Nur Vorschau: autoCount, count, pitch (Abstand mm), edge (Lochmitte von Kante), head, slot'
+};
+
+function origin(request) { const u = new URL(request.url); return u.origin; }
+
+async function appLink(request, design, logoUrl) {
+  const token = await encodeShare(design);
+  let link = `${origin(request)}/app/#d=${token}`;
+  if (logoUrl) link += '&logo=' + encodeURIComponent(logoUrl);
+  return link;
+}
+
+function summarize(d) {
+  const { W, H } = pageSize(d);
+  const pt = { lined: 'liniert', grid: 'kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', meeting: 'Besprechung', 'bujo-daily': 'Bullet Journal Tag', 'bujo-week': 'Bullet Journal Woche', 'bujo-month': 'Bullet Journal Monat', 'bujo-habits': 'Habit-Tracker', 'bujo-future': 'Future Log', blank: 'blanko' }[d.pattern.type];
+  return `${d.format === 'custom' ? `${W} x ${H} mm` : d.format} ${d.orientation === 'landscape' ? 'quer' : 'hoch'}, ${pt}${d.pattern.type !== 'blank' ? ` ${d.pattern.spacing} mm` : ''}, Lochung ${d.binding === 'top' ? 'oben' : 'links'} (${holeCount(d)} Löcher), Kopf: ${d.header.on ? `"${d.header.title}"` : 'aus'}, Akzent ${d.accent}${d.back.on ? ', mit Rückseite' : ''}`;
+}
+
+async function logoForPreview(url) {
+  const img = await fetchImage(url);
+  if (img.body.length > 600000) throw new BrandError('Logo ist für die Vorschau zu groß (max. 600 KB).', 413);
+  let s = ''; for (let i = 0; i < img.body.length; i += 0x8000) s += String.fromCharCode.apply(null, img.body.subarray(i, i + 0x8000));
+  return { src: `data:${img.type};base64,${btoa(s)}`, w: img.w || 300, h: img.h || 150 };
+}
+
+function buildDesign(args) {
+  let base = args.base_design && typeof args.base_design === 'object' ? sanitize(args.base_design).design : DEFAULTS;
+  if (args.preset) {
+    if (!PRESETS[args.preset]) throw new BrandError(`Unbekannte Vorlage "${args.preset}". Verfügbar: ${Object.keys(PRESETS).join(', ')}`);
+    base = merge(base, PRESETS[args.preset].v);
+  }
+  const partial = args.design && typeof args.design === 'object' ? { ...args.design } : {};
+  delete partial.logo;
+  return sanitize(partial, base);
+}
+
+const text = t => ({ type: 'text', text: t });
+
+async function callTool(name, args, request) {
+  args = args || {};
+  switch (name) {
+    case 'list_presets':
+      return { content: [text(Object.entries(PRESETS).map(([k, p]) => `- ${k}: ${p.d}`).join('\n'))] };
+
+    case 'get_design_options':
+      return { content: [text(JSON.stringify({ felder: FIELD_DOCS, erlaubteWerte: ENUMS, standard: { ...DEFAULTS, logo: null } }, null, 2))] };
+
+    case 'extract_brand': {
+      const brand = await extractBrand(args.url);
+      const logos = (await resolveLogos(brand)).filter(l => l.url).map(l => ({ url: l.url, width: l.w, height: l.h, type: l.type, source: l.source }));
+      const s = brand.suggestion;
+      const suggested = {
+        logo_url: logos[0]?.url,
+        design: {
+          name: `Notizblatt ${brand.name}`.slice(0, 80),
+          accent: s.accent || undefined,
+          header: { title: s.title, subtitle: 'Notizen', font: s.font, color: s.text || s.accent || undefined },
+          footer: { text: s.footer }
+        }
+      };
+      const out = { name: brand.name, url: brand.url, description: brand.description, logos, colors: brand.colors, fonts: brand.fonts, hinweis: 'Schriften: Das PDF nutzt Helvetica, Times oder Courier. Die erkannte Schrift wird ihrer Art nach zugeordnet (sans, serif, mono).', create_design_vorschlag: suggested };
+      return { content: [text(JSON.stringify(out, null, 2))], structuredContent: out };
+    }
+
+    case 'create_design': {
+      const { design, warnings } = buildDesign(args);
+      if (args.logo_url) await fetchImage(args.logo_url).catch(e => { throw new BrandError('logo_url: ' + e.message); });
+      const link = await appLink(request, design, args.logo_url);
+      const content = [
+        text(`Design erstellt: ${summarize(design)}.\n\nIn der App öffnen und als PDF exportieren:\n${link}${args.logo_url ? '\n\nDas Logo wird beim Öffnen des Links geladen.' : ''}${warnings.length ? '\n\nHinweise:\n- ' + warnings.join('\n- ') : ''}`),
+        text('Design als JSON (in der App über "Design laden" importierbar):\n' + JSON.stringify({ app: 'atoma-notizblatt', ...design }, null, 2))
+      ];
+      if (args.include_preview) {
+        const d2 = args.logo_url ? { ...design, logo: await logoForPreview(args.logo_url) } : design;
+        content.push({ type: 'resource', resource: { uri: 'atoma://preview/front.svg', mimeType: 'image/svg+xml', text: renderSvg(d2, 'front').svg } });
+      }
+      return { content, structuredContent: { link, design, warnings } };
+    }
+
+    case 'render_preview': {
+      const { design, warnings } = sanitize(args.design);
+      if (args.logo_url) design.logo = await logoForPreview(args.logo_url);
+      const side = args.side === 'back' ? 'back' : 'front';
+      const svg = renderSvg(design, side, { guides: !!args.show_holes, holes: !!args.show_holes }).svg;
+      return {
+        content: [
+          text(`${side === 'back' ? 'Rückseite' : 'Vorderseite'}: ${summarize(design)}${warnings.length ? '\nHinweise: ' + warnings.join('; ') : ''}`),
+          { type: 'resource', resource: { uri: `atoma://preview/${side}.svg`, mimeType: 'image/svg+xml', text: svg } }
+        ]
+      };
+    }
+  }
+  return null;
+}
+
+async function handle(msg, request) {
+  const isReq = msg && msg.id !== undefined && msg.id !== null;
+  const reply = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
+  const fail = (code, message) => ({ jsonrpc: '2.0', id: isReq ? msg.id : null, error: { code, message } });
+  if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return fail(-32600, 'Invalid Request');
+  if (!isReq) return null; // Benachrichtigungen (z. B. notifications/initialized) brauchen keine Antwort
+
+  switch (msg.method) {
+    case 'initialize': {
+      const want = msg.params && msg.params.protocolVersion;
+      return reply({
+        protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER,
+        instructions: INSTRUCTIONS
+      });
+    }
+    case 'ping': return reply({});
+    case 'tools/list': return reply({ tools: TOOLS });
+    case 'tools/call': {
+      const p = msg.params || {};
+      if (!TOOLS.some(t => t.name === p.name)) return fail(-32602, `Unbekanntes Werkzeug: ${p.name}`);
+      try {
+        return reply(await callTool(p.name, p.arguments, request));
+      } catch (e) {
+        return reply({ isError: true, content: [text(e instanceof BrandError ? e.message : 'Fehler: ' + (e && e.message || e))] });
+      }
+    }
+    case 'resources/list': return reply({ resources: [] });
+    case 'prompts/list': return reply({ prompts: [] });
+    default: return fail(-32601, `Methode nicht gefunden: ${msg.method}`);
+  }
+}
+
+const jsonRes = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
+
+export async function onRequest({ request }) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method === 'GET') {
+    const accept = request.headers.get('accept') || '';
+    if (accept.includes('text/event-stream')) return new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS', ...CORS } });
+    return jsonRes({ name: SERVER.title, transport: 'streamable-http', endpoint: new URL(request.url).pathname, auth: 'keine', tools: TOOLS.map(t => t.name), info: 'MCP-Client mit dieser URL verbinden. Es wird nichts gespeichert.' });
+  }
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST, GET, OPTIONS', ...CORS } });
+
+  const len = +(request.headers.get('content-length') || 0);
+  if (len > 2_000_000) return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Anfrage zu groß' } }, 413);
+  let body;
+  try { body = await request.json(); } catch { return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
+
+  if (Array.isArray(body)) {
+    if (!body.length || body.length > 20) return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } }, 400);
+    const out = (await Promise.all(body.map(m => handle(m, request)))).filter(Boolean);
+    return out.length ? jsonRes(out) : new Response(null, { status: 202, headers: CORS });
+  }
+  const out = await handle(body, request);
+  return out ? jsonRes(out) : new Response(null, { status: 202, headers: CORS });
+}

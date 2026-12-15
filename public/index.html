@@ -2,63 +2,200 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atoma Notizblatt Designer</title>
-<meta name="description" content="Notizblätter für das Atoma Ringsystem gestalten und als druckfertiges PDF exportieren. Alles läuft im Browser, nichts wird gespeichert.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atoma Notizblätter selbst gestalten · kostenloser Designer mit Logo und PDF</title>
+<meta name="description" content="Kostenloser Open-Source-Designer für Atoma Notizblätter: Logo und Firmenfarben übernehmen, liniert, kariert, Punktraster oder Bullet Journal wählen, druckfertiges PDF exportieren und mit dem Atoma Locher lochen. Ohne Konto.">
+<link rel="canonical" href="https://atoma.bemany.tech/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#1f3a5f">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Atoma Notizblatt Designer">
+<meta property="og:url" content="https://atoma.bemany.tech/">
+<meta property="og:title" content="Eigene Notizblätter fürs Atoma Ringsystem">
+<meta property="og:description" content="Logo rein, Lineatur wählen, druckfertiges PDF raus. Kostenlos, Open Source, ohne Konto. Auch als Bullet Journal.">
+<meta property="og:image" content="https://atoma.bemany.tech/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zwei gestaltete Notizblätter mit Logo und Lochung, daneben der Titel Eigene Notizblätter fürs Atoma Ringsystem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Eigene Notizblätter fürs Atoma Ringsystem">
+<meta name="twitter:description" content="Logo rein, Lineatur wählen, druckfertiges PDF raus. Kostenlos und Open Source.">
+<meta name="twitter:image" content="https://atoma.bemany.tech/img/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "Atoma Notizblatt Designer",
+      "url": "https://atoma.bemany.tech/",
+      "image": "https://atoma.bemany.tech/img/og.png",
+      "description": "Notizblätter für das Atoma Ringsystem gestalten und als druckfertiges PDF exportieren. Mit Logo, Firmenfarben und Bullet-Journal-Vorlagen.",
+      "applicationCategory": "DesignApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "de",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+      "license": "https://github.com/bemany/atoma-notiz",
+      "codeRepository": "https://github.com/bemany/atoma-notiz",
+      "featureList": ["Logo und Farben von einer Website übernehmen", "Liniert, kariert, Punktraster, To-do, Cornell", "Bullet Journal: Tag, Woche, Monat, Habit-Tracker, Future Log", "PDF mit Beschnitt und Schnittmarken", "Mehrere Blätter pro A4-Bogen", "MCP-Schnittstelle für KI-Assistenten"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Was kostet der Atoma Notizblatt Designer?", "acceptedAnswer": { "@type": "Answer", "text": "Nichts. Der Designer ist kostenlos und Open Source. Es gibt kein Konto und keine Werbung." } },
+        { "@type": "Question", "name": "Welche Formate gehen?", "acceptedAnswer": { "@type": "Answer", "text": "A4, A5, A6 und A7 sowie ein eigenes Maß, jeweils hoch oder quer. Der Atoma Locher ist für A4, A5 und A6 gedacht." } },
+        { "@type": "Question", "name": "Werden die Löcher mitgedruckt?", "acceptedAnswer": { "@type": "Answer", "text": "Nein. Der Designer hält einen Lochrand frei und zeigt die Löcher nur in der Vorschau. Gelocht wird nach dem Druck mit dem Atoma Locher." } },
+        { "@type": "Question", "name": "Werden meine Daten gespeichert?", "acceptedAnswer": { "@type": "Answer", "text": "Nein. Das Design bleibt im Browser. Gesichert und geteilt wird per Datei oder Link." } },
+        { "@type": "Question", "name": "Kann ich die Blätter in der Druckerei drucken lassen?", "acceptedAnswer": { "@type": "Answer", "text": "Ja. Das PDF für die Druckerei hat Beschnitt, Schnittmarken, echte Schrift und Vektorlinien." } }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="stylesheet" href="/landing.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="2" width="16" height="20" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><g fill="currentColor"><circle cx="5" cy="6" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="5" cy="18" r="1.6"/></g><path d="M9 8h8M9 11h8M9 14h8M9 17h5" stroke="currentColor" stroke-width="1"/></svg>
-    <div>
-      <strong>Notizblatt Designer</strong>
-      <span>für das Atoma Ringsystem</span>
-    </div>
-  </div>
-  <div class="actions">
-    <button id="btn-pdf" class="primary">PDF für Druckerei</button>
-    <button id="btn-pdf-home">PDF zum Selbstdrucken</button>
-    <details class="menu">
-      <summary>Mehr</summary>
-      <div class="menu-body">
-        <button id="btn-svg">Vorschau als SVG</button>
-        <button id="btn-cal">Messblatt für den Locher</button>
-        <hr>
-        <button id="btn-save">Design herunterladen (.json)</button>
-        <label class="filebtn">Design laden (.json)<input type="file" id="file-import" accept=".json,application/json"></label>
-        <hr>
-        <button id="btn-reset" class="danger">Alles zurücksetzen</button>
-      </div>
-    </details>
-  </div>
+<header class="nav">
+  <a class="logo" href="/">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="5" y="2" width="16" height="20" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><g fill="currentColor"><circle cx="5" cy="6" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="5" cy="18" r="1.6"/></g><path d="M9 8h8M9 11h8M9 14h8M9 17h5" stroke="currentColor" stroke-width="1"/></svg>
+    <span>Notizblatt Designer</span>
+  </a>
+  <nav>
+    <a href="#so-gehts" class="hide-s">So geht's</a>
+    <a href="#mcp" class="hide-s">Für KI</a>
+    <a href="#faq" class="hide-s">Fragen</a>
+    <a href="https://github.com/bemany/atoma-notiz" class="hide-s">GitHub</a>
+    <a href="/app/" class="btn primary">Designer öffnen</a>
+  </nav>
 </header>
 
 <main>
-  <aside id="panel" aria-label="Einstellungen"></aside>
-  <section class="stage">
-    <div class="stage-bar">
-      <div class="seg" role="tablist">
-        <button data-side="front" class="on">Vorderseite</button>
-        <button data-side="back">Rückseite</button>
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Open Source · ohne Konto · nichts wird gespeichert</p>
+      <h1>Eigene Notizblätter für das Atoma Ringsystem.</h1>
+      <p class="lead">Logo und Firmenfarben rein, Lineatur wählen, druckfertiges PDF raus. Gelocht wird danach mit dem Atoma Locher. Ideal für Firmengeschenke, Teams und dein eigenes Bullet Journal.</p>
+      <div class="cta">
+        <a href="/app/" class="btn primary big">Jetzt gestalten</a>
+        <a href="https://github.com/bemany/atoma-notiz" class="btn big">Auf GitHub mitmachen</a>
       </div>
-      <label class="chk"><input type="checkbox" id="ov-holes" checked> Löcher einblenden</label>
-      <label class="chk"><input type="checkbox" id="ov-bleed"> Beschnitt zeigen</label>
-      <span id="info" class="info"></span>
     </div>
-    <div id="preview" class="preview"></div>
-    <p class="hint">Die Löcher werden nicht gedruckt. Gelocht wird nach dem Druck mit dem Atoma Locher an der Anschlagschiene. Der Lochrand bleibt dafür frei.</p>
+    <div class="hero-pic">
+      <img src="/img/screenshot.png" alt="Der Designer mit einem A5-Notizblatt, Logo im Kopf und Lochvorschau am Rand" width="1400" height="900">
+    </div>
+  </section>
+
+  <section id="so-gehts" class="steps">
+    <h2>In drei Schritten zum eigenen Block</h2>
+    <ol>
+      <li>
+        <span class="num">1</span>
+        <h3>Marke übernehmen</h3>
+        <p>Website eintragen: Der Designer liest Logo, Farben und Schrift aus. Oder das Logo einfach hochladen.</p>
+      </li>
+      <li>
+        <span class="num">2</span>
+        <h3>Blatt gestalten</h3>
+        <p>Liniert, kariert, Punktraster, To-do, Cornell, Besprechung oder Bullet Journal mit Woche, Monat, Habit-Tracker und Future Log.</p>
+      </li>
+      <li>
+        <span class="num">3</span>
+        <h3>Drucken und lochen</h3>
+        <p>PDF mit Beschnitt und Schnittmarken für die Druckerei oder mehrere Blätter pro A4-Bogen für zu Hause. Dann mit dem Atoma Locher lochen.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gallery">
+    <h2>Vorlagen</h2>
+    <div class="cards" id="cards">
+      <figure><img src="/img/v-lined.png" alt="Liniertes Blatt mit Logo" loading="lazy"><figcaption>Klassisch liniert</figcaption></figure>
+      <figure><img src="/img/v-bujo-daily.png" alt="Bullet Journal Tagesseite mit Legende" loading="lazy"><figcaption>Bullet Journal: Tag</figcaption></figure>
+      <figure><img src="/img/v-bujo-month.png" alt="Bullet Journal Monatsübersicht" loading="lazy"><figcaption>Bullet Journal: Monat</figcaption></figure>
+      <figure><img src="/img/v-bujo-habits.png" alt="Habit-Tracker" loading="lazy"><figcaption>Habit-Tracker</figcaption></figure>
+      <figure><img src="/img/v-meeting.png" alt="Besprechungsblatt" loading="lazy"><figcaption>Besprechung</figcaption></figure>
+      <figure><img src="/img/v-todo.png" alt="To-do-Liste" loading="lazy"><figcaption>To-do</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="features">
+    <div>
+      <h3>Druckfertig</h3>
+      <p>Echte Schrift und Vektorlinien, Beschnitt, Schnittmarken, Trim- und BleedBox. Vorder- und Rückseite gespiegelt, damit die Löcher immer an der richtigen Kante liegen.</p>
+    </div>
+    <div>
+      <h3>Privat</h3>
+      <p>Kein Konto, keine Datenbank, kein Tracking. Dein Design bleibt in deinem Browser. Sichern und teilen per Datei oder Link.</p>
+    </div>
+    <div>
+      <h3>Passt zum Locher</h3>
+      <p>A4, A5 und A6 wie der Atoma Locher. Ein Messblatt hilft, Lochabstand und Lochrand genau einzustellen.</p>
+    </div>
+  </section>
+
+  <section id="mcp" class="mcp">
+    <div>
+      <h2>Auch für KI-Assistenten</h2>
+      <p>Der Designer hat eine öffentliche MCP-Schnittstelle. Claude und andere Assistenten können damit Vorlagen erstellen, die Marke einer Website auslesen und dir einen fertigen Link zur App geben. Ohne Anmeldung, es wird nichts gespeichert.</p>
+      <ul class="tools">
+        <li><code>extract_brand</code> Logo, Farben und Schrift einer Website</li>
+        <li><code>create_design</code> Design aus Vorlage und Wünschen, mit Link zur App</li>
+        <li><code>render_preview</code> Vorschau als SVG</li>
+        <li><code>list_presets</code> und <code>get_design_options</code></li>
+      </ul>
+    </div>
+    <div class="code">
+      <p class="lbl">Adresse</p>
+      <pre><code>https://atoma.bemany.tech/mcp</code></pre>
+      <p class="lbl">Claude (Web und App)</p>
+      <p class="small">Einstellungen, Konnektoren, „Eigenen Konnektor hinzufügen“, Adresse eintragen.</p>
+      <p class="lbl">Claude Code</p>
+      <pre><code>claude mcp add --transport http atoma https://atoma.bemany.tech/mcp</code></pre>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <h2>Häufige Fragen</h2>
+    <details><summary>Was kostet der Designer?</summary><p>Nichts. Er ist kostenlos und Open Source. Es gibt kein Konto und keine Werbung.</p></details>
+    <details><summary>Welche Formate gehen?</summary><p>A4, A5, A6 und A7 sowie ein eigenes Maß, jeweils hoch oder quer. Der Atoma Locher ist für A4, A5 und A6 gedacht.</p></details>
+    <details><summary>Werden die Löcher mitgedruckt?</summary><p>Nein. Der Designer hält einen Lochrand frei und zeigt die Löcher nur in der Vorschau. Gelocht wird nach dem Druck mit dem Atoma Locher an der Anschlagschiene. Mit dem Messblatt stellst du Lochabstand und Rand genau ein.</p></details>
+    <details><summary>Werden meine Daten gespeichert?</summary><p>Nein. Dein Design bleibt in deinem Browser. Gesichert und geteilt wird per Datei oder Link. Nur beim Auslesen einer Website ruft ein kleiner Dienst diese Seite ab, ohne etwas zu speichern.</p></details>
+    <details><summary>Kann ich die Blätter in der Druckerei drucken lassen?</summary><p>Ja. Das PDF für die Druckerei hat Beschnitt, Schnittmarken, echte Schrift und Vektorlinien. Für zu Hause gibt es ein PDF mit mehreren Blättern pro A4-Bogen.</p></details>
+    <details><summary>Eignet sich das als Firmengeschenk?</summary><p>Genau dafür ist es entstanden: Logo und Farben übernehmen, Block drucken lassen, mit Atoma Ringen und Umschlag binden. Ein persönliches Geschenk, das täglich benutzt wird.</p></details>
+  </section>
+
+  <section class="join">
+    <h2>Mach mit</h2>
+    <p>Der Designer ist Open Source. Jede Hilfe zählt, auch ohne Programmierkenntnisse:</p>
+    <div class="join-grid">
+      <a href="https://github.com/bemany/atoma-notiz/issues/new?title=Lochma%C3%9Fe%20Atoma&body=Format%3A%0AAnzahl%20L%C3%B6cher%3A%0AAbstand%20Mitte%20zu%20Mitte%20(mm)%3A%0ALochmitte%20von%20der%20Kante%20(mm)%3A" class="join-card">
+        <h3>Lochmaße messen</h3>
+        <p>Atoma veröffentlicht keine Maße. Druck das Messblatt, loch es und teil deine Werte.</p>
+      </a>
+      <a href="https://github.com/bemany/atoma-notiz/issues/new?title=Neue%20Vorlage%3A%20" class="join-card">
+        <h3>Vorlagen vorschlagen</h3>
+        <p>Kalender, Planer, Rezepte, Projektseiten: Welche Lineatur fehlt dir?</p>
+      </a>
+      <a href="https://github.com/bemany/atoma-notiz/pulls" class="join-card">
+        <h3>Code beitragen</h3>
+        <p>Reines HTML und JavaScript ohne Build. Klonen, lokal starten, Pull Request schicken.</p>
+      </a>
+    </div>
+    <a href="https://github.com/bemany/atoma-notiz" class="btn big gh">
+      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      bemany/atoma-notiz auf GitHub
+    </a>
   </section>
 </main>
 
 <footer class="foot">
-  Kein Konto, kein Server: Dein Design bleibt in diesem Browser. Sichern per Download, weitergeben per Import.
-  <span id="savestate"></span>
+  <p>Open Source auf <a href="https://github.com/bemany/atoma-notiz">GitHub</a>. Gehostet auf Cloudflare Pages, ohne Datenbank und ohne Tracking.</p>
+  <p>Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.</p>
 </footer>
-
-<div id="toast" class="toast" hidden></div>
-<script src="pdf.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

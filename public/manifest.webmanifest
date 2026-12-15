@@ -1,0 +1,16 @@
+{
+  "name": "Atoma Notizblatt Designer",
+  "short_name": "Notizblatt",
+  "description": "Notizblätter für das Atoma Ringsystem gestalten und als PDF drucken.",
+  "lang": "de",
+  "start_url": "/app/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eef0f3",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

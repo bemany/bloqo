@@ -8,21 +8,42 @@ Eigene Notizblätter für das [Atoma](https://www.atoma.be) Ringsystem gestalten
 
 ## Was die App kann
 
+- **Marke von Website:** Adresse eintragen, die App liest Logo, Farben und Schriften aus
 - **Formate:** A4, A5, A6, A7 oder eigenes Maß, Hoch- oder Querformat
 - **Lochung:** links oder oben; die Rückseite wird gespiegelt, damit die Löcher dort rechts liegen
-- **Lineatur:** liniert, kariert, Punktraster, To-do mit Kästchen, Cornell, Besprechung, blanko
+- **Lineatur:** liniert, kariert, Punktraster, To-do, Cornell, Besprechung, blanko
+- **Bullet Journal:** Tagesseite mit Zeichen-Legende, Woche, Monat, Habit-Tracker, Future Log
 - **Gestaltung:** Logo, Titel, Untertitel, Datumsfeld, Fußzeile, Akzentfarbe, Farbkante, Papierton, Logo als Wasserzeichen
-- **Vorlagen:** sieben Stile zum Übernehmen, Texte und Logo bleiben erhalten
+- **Vorlagen:** zwölf Stile zum Übernehmen, Texte und Logo bleiben erhalten
 - **Export:**
   - PDF für die Druckerei: Endformat mit Beschnitt und Schnittmarken, TrimBox und BleedBox, echte Schrift, Linien als Vektoren
   - PDF zum Selbstdrucken: mehrere Blätter pro A4-Bogen mit Schnittlinien
   - SVG der aktuellen Seite
   - Messblatt mit Millimeterlineal, um den eigenen Locher auszumessen
+- **Teilen:** Link mit dem Design in der Adresse (`/app/#d=...`) oder JSON-Datei
+- **Mobil:** Vorschau oben angeheftet, Einstellungen darunter
+
+## MCP-Schnittstelle für KI-Assistenten
+
+Öffentlich, ohne Anmeldung, zustandslos: `https://atoma.bemany.tech/mcp` (Streamable HTTP).
+
+| Werkzeug | Zweck |
+|---|---|
+| `list_presets` | Stilvorlagen auflisten |
+| `get_design_options` | alle Felder mit Standardwerten und erlaubten Werten |
+| `extract_brand` | Logo-Kandidaten, Farben und Schriften einer Website |
+| `create_design` | geprüftes Design aus Vorlage und Änderungen, mit Link zur App und JSON |
+| `render_preview` | Vorder- oder Rückseite als SVG |
+
+Claude Code: `claude mcp add --transport http atoma https://atoma.bemany.tech/mcp`
+Claude (Web, App): Einstellungen, Konnektoren, eigenen Konnektor mit dieser Adresse hinzufügen.
 
 ## Datenschutz
 
 Es gibt keinen Server, kein Konto und keine Datenbank. Die App ist eine statische Seite ohne Abhängigkeiten und ohne Tracking.
-Der Zwischenstand liegt nur im Browser (localStorage). Gesichert und weitergegeben wird ein Design als JSON-Datei über Download und Import.
+Der Zwischenstand liegt nur im Browser (localStorage). Gesichert und weitergegeben wird ein Design als JSON-Datei oder als Link.
+
+Drei kleine Cloudflare Pages Functions arbeiten ohne Speicher: `/api/brand` liest eine öffentliche Website aus, `/api/image` reicht ein Logo-Bild durch (der Browser darf fremde Seiten nicht direkt lesen), `/mcp` ist die MCP-Schnittstelle. Private Adressen und Nicht-Standard-Ports werden abgelehnt, SVG-Logos werden von Skripten befreit.
 
 ## Löcher
 
@@ -36,20 +57,26 @@ Atoma veröffentlicht keine Lochmaße. Die Startwerte (11 Löcher bei A4, 8 bei 
 python3 -m http.server 8765 -d public
 ```
 
-Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt.
+Dann http://localhost:8765 öffnen. Es gibt keinen Build-Schritt. Für die Functions (`/api/*`, `/mcp`) lokal `npx wrangler pages dev public` verwenden.
 
 ## Aufbau
 
 | Datei | Inhalt |
 |---|---|
-| `public/index.html` | Oberfläche |
-| `public/app.js` | Zustand, Layout, Vorschau (SVG), Exporte |
-| `public/pdf.js` | kleiner PDF-Schreiber ohne Abhängigkeiten (Standardschriften, Vektoren, Bilder mit Transparenz) |
-| `public/app.css` | Gestaltung |
-| `public/_headers` | Sicherheits-Header für Cloudflare Pages |
+| `public/index.html`, `public/landing.css` | Landingpage |
+| `public/app/index.html`, `public/app.js`, `public/app.css` | Designer |
+| `public/engine.js` | Layout-Kern (Formate, Vorlagen, Prüfung, Szene, SVG, Teilen-Link), genutzt von App und MCP |
+| `public/pdf.js` | kleiner PDF-Schreiber ohne Abhängigkeiten |
+| `public/_headers` | Sicherheits-Header |
+| `functions/mcp.js` | MCP-Server |
+| `functions/api/brand.js`, `functions/api/image.js`, `lib/brand.js` | Marken-Erkennung und Bild-Durchreichung |
+
+## Mitmachen
+
+Ideen, Fehler und Lochmaße bitte als [Issue](https://github.com/bemany/atoma-notiz/issues). Pull Requests sind willkommen: Es gibt keinen Build, keine Abhängigkeiten, nur HTML und JavaScript. Neue Lineaturen entstehen in `public/engine.js` (`buildScene` und `PRESETS`).
 
 ## Deployment
 
-Cloudflare Pages ist direkt mit diesem GitHub-Repository verbunden. Jeder Push auf `main` veröffentlicht den Inhalt von `public/` im Projekt `atoma-notiz`. Der Build-Befehl bleibt leer.
+Cloudflare Pages ist direkt mit diesem GitHub-Repository verbunden. Jeder Push auf `main` veröffentlicht den Inhalt von `public/` und die Functions aus `functions/` im Projekt `atoma-notiz`. Der Build-Befehl bleibt leer.
 
 Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.
