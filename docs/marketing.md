@@ -19,7 +19,7 @@ Notizblätter für Atoma-Ringbücher, Einlagen für Discbound-Notizbücher selbs
 >
 > Wir haben uns einen Atoma Locher geholt und dann gemerkt, dass es kein einfaches Werkzeug gibt, um passende Blätter mit eigenem Logo zu gestalten. Also haben wir eins gebaut und als Open Source veröffentlicht:
 >
-> discblatt.bemany.tech
+> bloqo.de
 >
 > Website eintragen, Logo und Farben werden übernommen. Lineatur wählen: liniert, kariert, Punktraster, To-do, Besprechung oder Bullet Journal mit Woche, Monat und Habit-Tracker. Druckfertiges PDF mit Beschnitt für die Druckerei. Lochen, binden, verschenken.
 >
@@ -31,7 +31,7 @@ Notizblätter für Atoma-Ringbücher, Einlagen für Discbound-Notizbücher selbs
 
 ## Kurzpost (X, Mastodon, Bluesky)
 
-> Eigene Notizblätter mit eurem Logo: Logo rein, Lineatur wählen, PDF raus. Kostenlos, Open Source, ohne Konto, mit Bullet-Journal-Vorlagen und MCP-Schnittstelle. discblatt.bemany.tech
+> Eigene Notizblätter mit eurem Logo: Logo rein, Lineatur wählen, PDF raus. Kostenlos, Open Source, ohne Konto, mit Bullet-Journal-Vorlagen und MCP-Schnittstelle. bloqo.de
 
 ## Orte zum Teilen (nach Freigabe)
 
@@ -45,5 +45,5 @@ Notizblätter für Atoma-Ringbücher, Einlagen für Discbound-Notizbücher selbs
 
 - „Atoma“ nur als Bestimmungshinweis verwenden: „passend für Atoma-Ringbücher“. Nie als Produktname, nie das Atoma-Logo, nie „Original Atoma“ oder „Atoma-Blätter“.
 - Überall der Satz: „Atoma ist eine Marke von Atoma NV. Dieses Projekt ist unabhängig und steht in keiner Verbindung zu Atoma.“
-- Hauptadresse discblatt.bemany.tech; atoma.bemany.tech leitet nur weiter.
-- Der Repo-Name `atoma-notiz` enthält die Marke ebenfalls; Umbenennung in z. B. `discblatt` wäre konsequent (GitHub leitet alte Links weiter).
+- Hauptadresse bloqo.de; atoma.bemany.tech leitet nur weiter.
+- Der Repo-Name `atoma-notiz` enthält die Marke ebenfalls; Umbenennung in `bloqo` wäre konsequent (GitHub leitet alte Links weiter).

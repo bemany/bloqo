@@ -1,8 +1,8 @@
-# Discblatt: Notizblatt Designer
+# Bloqo: Notizblatt Designer
 
 Eigene Notizblätter gestalten, passend für [Atoma](https://www.atoma.be)-Ringbücher und andere Discbound-Systeme, zum Beispiel als Firmengeschenk, und als druckfertiges PDF exportieren.
 
-**Live:** https://discblatt.bemany.tech
+**Live:** https://bloqo.de
 
 ![Screenshot](docs/screenshot.png)
 
@@ -28,7 +28,7 @@ Eigene Notizblätter gestalten, passend für [Atoma](https://www.atoma.be)-Ringb
 
 ## MCP-Schnittstelle für KI-Assistenten
 
-Öffentlich, ohne Anmeldung, zustandslos: `https://discblatt.bemany.tech/mcp` (Streamable HTTP).
+Öffentlich, ohne Anmeldung, zustandslos: `https://bloqo.de/mcp` (Streamable HTTP).
 
 | Werkzeug | Zweck |
 |---|---|
@@ -39,7 +39,7 @@ Eigene Notizblätter gestalten, passend für [Atoma](https://www.atoma.be)-Ringb
 | `price_quote` | Richtpreis für Druck und Lochung auf Anfrage |
 | `render_preview` | Vorder- oder Rückseite eines Bausteins als SVG |
 
-Claude Code: `claude mcp add --transport http discblatt https://discblatt.bemany.tech/mcp`
+Claude Code: `claude mcp add --transport http bloqo https://bloqo.de/mcp`
 Claude (Web, App): Einstellungen, Konnektoren, eigenen Konnektor mit dieser Adresse hinzufügen.
 
 ## Datenschutz

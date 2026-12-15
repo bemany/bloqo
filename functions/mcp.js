@@ -5,7 +5,7 @@ import { DEFAULTS, PRESETS, ENUMS, merge, sanitize, renderSvg, encodeShare, page
 import { PAPERS, quote, TIERS } from '../public/pricing.js';
 import { extractBrand, resolveLogos, fetchImage, BrandError } from '../lib/brand.js';
 
-const SERVER = { name: 'discblatt', title: 'Discblatt Notizblatt Designer', version: '1.0.0' };
+const SERVER = { name: 'bloqo', title: 'Bloqo', version: '1.0.0' };
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',

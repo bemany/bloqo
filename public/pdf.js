@@ -184,7 +184,7 @@
         pageIds.push(add([str(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(p.w * PT)} ${n(p.h * PT)}]${extra} /Resources ${resources} /Contents ${cid} 0 R >>`)]));
       }
       objs[pagesId - 1] = [str(`<< /Type /Pages /Kids [${pageIds.map(i => i + ' 0 R').join(' ')}] /Count ${pageIds.length} >>`)];
-      const infoId = add([str(`<< /Title ${pdfString(this.title)} /Producer (Discblatt) >>`)]);
+      const infoId = add([str(`<< /Title ${pdfString(this.title)} /Producer (Bloqo) >>`)]);
       objs[catalogId - 1] = [str(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)];
 
       const chunks = [str('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')];
