@@ -1,3 +1,7 @@
 name = "bloqo"
 pages_build_output_dir = "public"
 compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "LINKS"
+id = "293822be96dc4d9bb9965a4fb18165c5"
