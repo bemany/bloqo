@@ -7,12 +7,20 @@ import { ensureFonts, measureWith, textPath, fontReady, loadFont, previewFace } 
 import { printPdf, homePdf } from './exporter.js';
 import { fetchBrand, applyLogo, applySiteInfo, normalizeLogo, blobToDataUrl, colorSchemes, applyScheme, PRESET_SCHEMES, printable, printableLine, PRINT_PALETTE, contrastWhite, prepareGraphic, tint } from './brandkit.js';
 
-const STORE_KEY = 'atoma-notiz-design-v1';
+// Privatmodus (/privat/): eigene Bilder nur für den privaten Gebrauch, nichts verlässt den Browser, kein Druckauftrag
+const PRIVAT = document.body.dataset.mode === 'privat';
+const STORE_KEY = PRIVAT ? 'bloqo-privat-v1' : 'atoma-notiz-design-v1';
+const STEP_KEY = PRIVAT ? 'bloqo-privat-step' : 'bloqo-step';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let state = load() || applyRecipe(sanitize(DEFAULTS).design, 'notizblock');
-let step = +(sessionStorage.getItem('bloqo-step') || 0);
+let state = load() || freshDesign();
+function freshDesign() {
+  const d = applyRecipe(sanitize(DEFAULTS).design, PRIVAT ? 'ideen' : 'notizblock');
+  if (PRIVAT) { d.header.title = 'Mein Notizbuch'; d.footer.text = ''; d.name = 'Mein Notizbuch'; }
+  return d;
+}
+let step = +(sessionStorage.getItem(STEP_KEY) || 0);
 let brand = null, busy = false, err = '';
 let viewIdx = null;
 let hoverPreview = null; // welche Seite die große Vorschau zeigt
@@ -20,7 +28,7 @@ let curScheme = null; // gewähltes Farbschema, bleibt beim Wechsel der Vorlage 
 let order = { paper: sessionStorage.getItem('bloqo-paper') || 'premium100', blocks: 10, shipping: true, sent: false, sending: false };
 
 function load() { try { const r = localStorage.getItem(STORE_KEY); return r ? sanitize(JSON.parse(r)).design : null; } catch (e) { return null; } }
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { try { const s = Object.assign({}, state, { logo: null }); localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e2) {} } }
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { try { const s = Object.assign({}, state, { logo: null }); localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e2) { try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.assign({}, state, { logo: null, decor: null }))); } catch (e3) {} } } }
 
 const mctx = document.createElement('canvas').getContext('2d');
 function measure(s, sizePt, font) {
@@ -123,7 +131,7 @@ function recipeIn(id) {
 }
 
 /* ---------- Schritte ---------- */
-const STEPS = ['Logo', 'Block', 'Fertig'];
+const STEPS = [PRIVAT ? 'Motiv' : 'Logo', 'Block', 'Fertig'];
 let fontLoading = false;
 function render() {
   // Schrift nachladen; schlägt das fehl, zurück auf Standard statt endlos neu zu zeichnen
@@ -135,13 +143,13 @@ function render() {
       render();
     });
   }
-  sessionStorage.setItem('bloqo-step', step);
+  sessionStorage.setItem(STEP_KEY, step);
   $('progress').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'done' : ''}"><button type="button" data-s="${i}"><b>${i + 1}</b>${s}</button></li>`).join('');
   $('progress').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.s));
   const c = $('controls');
   c.innerHTML = '';
   document.querySelector('.wiz').classList.toggle('full', step === 1);
-  [stepLogo, stepBlock, stepDone][step](c);
+  [PRIVAT ? stepMotiv : stepLogo, stepBlock, stepDone][step](c);
   renderShow();
   save();
 }
@@ -280,6 +288,61 @@ function fontRow(F) {
   };
   pop.onclick = e => e.stopPropagation();
   F.append(btn, pop);
+}
+
+/* Privatmodus, Schritt 1: eigene Bilder und ein Stil */
+const STYLES = [
+  { id: 'tusche', name: 'Tusche', sc: { id: 'tusche', accent: '#1d232b', text: '#1d232b', line: '#c9ccd1' }, font: { name: 'Lora', category: 'serif' } },
+  { id: 'pastell', name: 'Pastell', sc: { id: 'pastell', accent: '#c9667c', text: '#5a3f4b', line: '#ecd3d9' }, font: { name: 'Nunito', category: 'sans-serif' } },
+  { id: 'japan', name: 'Japan minimal', sc: { id: 'japan', accent: '#e8452c', text: '#33383f', line: '#d6d8db' }, font: { name: 'Work Sans', category: 'sans-serif' } },
+  { id: 'natur', name: 'Natur', sc: { id: 'natur', accent: '#4f7a52', text: '#2f4a33', line: '#cfdccf' }, font: { name: 'Merriweather', category: 'serif' } },
+  { id: 'nacht', name: 'Nachthimmel', sc: { id: 'nacht', accent: '#2f3e7a', text: '#1f2952', line: '#c8cde3' }, font: { name: 'Space Grotesk', category: 'sans-serif' } },
+  { id: 'hand', name: 'Handschrift', sc: { id: 'hand', accent: '#a0522d', text: '#3b2a20', line: '#dccbbd' }, font: { name: 'Caveat', category: 'handwriting' } }
+];
+/* Bild lesen, auf höchstens 1800 px verkleinern (passt in den Browserspeicher), Transparenz bleibt */
+async function readPicture(f) {
+  if (f.size > 15e6) throw new Error('Das Bild ist zu groß (höchstens 15 MB).');
+  const url = await blobToDataUrl(f);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Das Bild konnte nicht gelesen werden.')); i.src = url; });
+  const w0 = img.naturalWidth || 1200, h0 = img.naturalHeight || 1200, k = Math.min(1, 1800 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const png = f.type === 'image/png' || f.type === 'image/svg+xml' || f.type === 'image/webp';
+  return { src: c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88), w: c.width, h: c.height };
+}
+function stepMotiv(c) {
+  const h = state.header;
+  c.append(html(`<h1>Euer eigenes Notizbuch</h1>
+    <p class="lead">Eigene Bilder hochladen, Stil wählen. Alles bleibt in eurem Browser und ist nur für den privaten Gebrauch.</p>
+    <div class="card"><h3>Stil</h3><div class="schemes" id="styles"></div>
+      <label class="row"><span>Name</span><input type="text" id="ptitle" maxlength="60" value="${esc(h.title || '')}" placeholder="z. B. Mein Ideenbuch"></label></div>
+    <div class="card"><h3>Bilder</h3>
+      <div class="row"><span>Deckblatt</span><div class="pics"><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
+      ${state.logo ? `<div class="row"><span>Im Kopf</span><div class="segs" id="pmode">${[['logo', 'Bild'], ['both', 'Bild + Name'], ['text', 'Name']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
+      <div class="row"><span>Seiten</span><div class="pics"><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
+      ${state.decor ? `<div class="row"><span>Lage</span><div class="segs" id="dpos2">${[['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']].map(([v, l]) => `<button type="button" data-v="${v}" class="${state.decor.pos === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <label class="row"><span>Deckkraft</span><input type="range" id="dop" min="5" max="70" step="1" value="${Math.round(state.decor.opacity * 100)}"><em id="dopv">${Math.round(state.decor.opacity * 100)} %</em></label>` : ''}
+    </div>
+    <div class="card"><div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div><div class="row"><span>Schrift</span><div id="fonts"></div></div></div>`));
+  const S = $('styles');
+  STYLES.forEach(st => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'scheme' + (state.scheme === st.id ? ' on' : '');
+    const sw = document.createElement('i'); sw.style.setProperty('--a', st.sc.accent); sw.style.setProperty('--t', st.sc.text); sw.style.setProperty('--l', st.sc.line);
+    b.append(sw, document.createTextNode(st.name));
+    b.onclick = async () => { curScheme = st.sc; applyScheme(state, st.sc); state.brandFont = { family: st.font.name, category: st.font.category }; state.header.font = (await ensureFonts(state)) ? 'brand' : 'sans'; render(); };
+    S.appendChild(b);
+  });
+  $('ptitle').oninput = e => { state.header.title = e.target.value; state.name = ('Notizbuch ' + e.target.value).trim().slice(0, 80); renderShow(); save(); };
+  $('upcover').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };
+  $('updecor').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.decor = { src: p.src, w: p.w, h: p.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); } catch (ex) { toast(ex.message); } };
+  const nc = $('nocover'); if (nc) nc.onclick = () => { state.logo = null; render(); };
+  const nd = $('nodecor'); if (nd) nd.onclick = () => { state.decor = null; render(); };
+  const pm = $('pmode'); if (pm) pm.querySelectorAll('button').forEach(b => b.onclick = () => { const v = b.dataset.v; state.header.useLogo = v !== 'text'; state.header.textWithLogo = v === 'both'; render(); });
+  const dp = $('dpos2'); if (dp) dp.querySelectorAll('button').forEach(b => b.onclick = () => { state.decor.pos = b.dataset.v; render(); });
+  const op = $('dop'); if (op) op.oninput = e => { state.decor.opacity = +e.target.value / 100; $('dopv').textContent = e.target.value + ' %'; renderShow(); save(); };
+  schemeRow($('dots'));
+  fontRow($('fonts'));
+  c.append(cta('Weiter: Block wählen', () => go(1)));
 }
 
 /* Schritt 1: Logo */
@@ -559,6 +622,12 @@ function stepDone(c) {
     btn.onclick = doCopy; inp.onclick = () => inp.select();
     btn.textContent = 'Kopieren'; btn.classList.remove('ok'); inp.focus(); inp.select();
   });
+  // Privatmodus: nur selbst drucken, kein Auftrag und kein Teilen (eigene Bilder bleiben privat)
+  if (PRIVAT) {
+    c.querySelector('.primary-choice').remove(); $('share').remove();
+    c.querySelector('h1').textContent = 'Fertig. Jetzt drucken.';
+    c.querySelector('.choice.slim').insertAdjacentHTML('beforeend', '<p class="fine privnote">Nur für den privaten Gebrauch. Eure Bilder bleiben in diesem Browser und werden nirgends hochgeladen.</p>');
+  }
   // Zurück geht über die Schrittleiste oben, so bleibt alles ohne Scrollen sichtbar
 }
 
@@ -652,8 +721,8 @@ async function fromHash() {
 
 $('reset').onclick = () => {
   if (!confirm('Alles zurücksetzen? Logo, Farben und Vorlage werden in diesem Browser gelöscht.')) return;
-  try { localStorage.removeItem(STORE_KEY); sessionStorage.removeItem('bloqo-step'); } catch (e) {}
-  state = applyRecipe(sanitize(DEFAULTS).design, 'notizblock');
+  try { localStorage.removeItem(STORE_KEY); sessionStorage.removeItem(STEP_KEY); } catch (e) {}
+  state = freshDesign();
   brand = null; err = ''; curScheme = null; viewIdx = null; galTab = 'kollektionen';
   order = { paper: 'premium100', blocks: 10, shipping: true, sent: false, sending: false };
   step = 0; render(); toast('Zurückgesetzt. Neuer Start.');

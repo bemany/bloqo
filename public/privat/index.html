@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eigenes Notizbuch · Bloqo privat</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16233a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/wizard.css">
+<link rel="stylesheet" href="/zoom.css">
+</head>
+<body data-mode="privat">
+<header class="bar">
+  <a class="brand" href="/"><img src="/brand/bloqo-icon.svg" width="30" height="30" alt=""><img src="/brand/bloqo-wortmarke.svg" height="22" alt="Bloqo"></a>
+  <ol class="progress" id="progress"></ol>
+  <div class="baracts"><button type="button" class="expert reset" id="reset" title="Alles zurücksetzen und neu anfangen">Neu starten</button></div>
+</header>
+<main class="wiz">
+  <section class="controls" id="controls" aria-live="polite"></section>
+  <aside class="show">
+    <div class="mock" id="mock"></div>
+    <p class="caption" id="caption"></p>
+  </aside>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="/pdf.js"></script>
+<script src="/vendor/opentype.min.js"></script>
+<script type="module" src="/wizard.js"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /privat/
 
 Sitemap: https://bloqo.de/sitemap.xml

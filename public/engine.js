@@ -135,7 +135,7 @@ export function sanitize(input, base) {
   if (out.header.font === 'brand' && !out.brandFont) out.header.font = 'sans';
   const dc = d.decor;
   out.decor = dc && typeof dc.src === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(dc.src) && +dc.w > 0 && +dc.h > 0
-    ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: dc.pos === 'bottom' ? 'bottom' : 'top' } : null;
+    ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: ['top', 'bottom', 'corner', 'full'].includes(dc.pos) ? dc.pos : 'top' } : null;
   const rf = d.ref;
   out.ref = rf && typeof rf.site === 'string' && /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(rf.site.replace(/^https?:\/\//, '')) && rf.site.length < 200
     ? { site: rf.site.replace(/^https?:\/\//, '').slice(0, 200), logo: typeof rf.logo === 'string' ? rf.logo.slice(0, 600) : '', decor: Number.isInteger(rf.decor) ? Math.max(-1, Math.min(5, rf.decor)) : -1, decorPos: rf.decorPos === 'bottom' ? 'bottom' : 'top', recolor: typeof rf.recolor === 'string' && /^#[0-9a-f]{6}$/i.test(rf.recolor) ? rf.recolor : '' } : null;
@@ -241,9 +241,20 @@ export function buildScene(st, s, bleed, measure) {
 
   // dezente Hintergrundgrafik über die ganze Breite, nur auf der Vorderseite
   if (st.decor && s === 'front') {
-    const dw = W + 2 * bleed, dh = Math.min(dw * st.decor.h / st.decor.w, H * 0.4);
-    const dwf = dh * st.decor.w / st.decor.h;
-    out.push({ t: 'image', key: 'decor', src: st.decor.src, x: -bleed + (dw - dwf) / 2, y: st.decor.pos === 'bottom' ? H + bleed - dh : -bleed, w: dwf, h: dh, alpha: st.decor.opacity });
+    const ar = st.decor.w / st.decor.h, pos = st.decor.pos;
+    if (pos === 'full') {                                   // ganze Seite, füllend und mittig
+      const dw = W + 2 * bleed, dh = H + 2 * bleed;
+      const [fw, fh] = dw / dh > ar ? [dw, dw / ar] : [dh * ar, dh];
+      out.push({ t: 'image', key: 'decor', src: st.decor.src, x: -bleed + (dw - fw) / 2, y: -bleed + (dh - fh) / 2, w: fw, h: fh, alpha: st.decor.opacity });
+    } else if (pos === 'corner') {                          // kleines Motiv unten rechts, weg von der Bindung
+      let cw = W * 0.42, ch = cw / ar;
+      if (ch > H * 0.32) { ch = H * 0.32; cw = ch * ar; }
+      out.push({ t: 'image', key: 'decor', src: st.decor.src, x: W - 7 - cw, y: H - 9 - ch, w: cw, h: ch, alpha: st.decor.opacity });
+    } else {
+      const dw = W + 2 * bleed, dh = Math.min(dw / ar, H * 0.4);
+      const dwf = dh * ar;
+      out.push({ t: 'image', key: 'decor', src: st.decor.src, x: -bleed + (dw - dwf) / 2, y: pos === 'bottom' ? H + bleed - dh : -bleed, w: dwf, h: dh, alpha: st.decor.opacity });
+    }
   }
   const bw = +st.band.width;
   let bandPos = null;
