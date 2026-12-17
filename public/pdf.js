@@ -151,8 +151,10 @@
           ops.push(out + 'f');
         },
         image(key, dataUrl, x, y, w, h) {
-          self.setImageSource(key, dataUrl);
-          ops.push(`q ${L(w)} 0 0 ${L(h)} ${X(x)} ${Y(y + h)} cm /${self.imageName(key)} Do Q`);
+          // je Bildinhalt ein eigenes Objekt: gleiche Rolle (z. B. Motiv) kann je Seite ein anderes Bild sein
+          const k = key + ':' + dataUrl.length + ':' + dataUrl.slice(-64);
+          self.setImageSource(k, dataUrl);
+          ops.push(`q ${L(w)} 0 0 ${L(h)} ${X(x)} ${Y(y + h)} cm /${self.imageName(k)} Do Q`);
         }
       };
     }
