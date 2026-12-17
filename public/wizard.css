@@ -399,3 +399,5 @@ a{color:var(--ink2)}
 .pics{grid-column:2/-1; display:flex; align-items:center; gap:12px}
 .pics .thumb{height:40px; max-width:90px; object-fit:contain; border-radius:6px; background:#f1efe9; padding:3px}
 .privnote{flex:1 1 100%; margin:4px 0 0}
+.aibtns{grid-column:2/-1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:13px; color:var(--mute); margin-top:-4px}
+.aibtns .link{font-size:13.5px; font-weight:600}

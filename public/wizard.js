@@ -299,6 +299,38 @@ const STYLES = [
   { id: 'nacht', name: 'Nachthimmel', sc: { id: 'nacht', accent: '#2f3e7a', text: '#1f2952', line: '#c8cde3' }, font: { name: 'Space Grotesk', category: 'sans-serif' } },
   { id: 'hand', name: 'Handschrift', sc: { id: 'hand', accent: '#a0522d', text: '#3b2a20', line: '#dccbbd' }, font: { name: 'Caveat', category: 'handwriting' } }
 ];
+/* Motive mit dem eigenen ChatGPT oder Claude erstellen: fertige Anweisung per Link übergeben */
+const STYLE_LOOK = {
+  tusche: 'feine schwarze Tuschezeichnung, lockere Federstriche, leichte Schraffur',
+  pastell: 'zarte Pastell-Aquarellfarben (Rosa, Salbei, Himmelblau) mit weichen Konturen',
+  japan: 'minimalistische Linienzeichnung mit genau einem roten Akzent und viel Weißraum',
+  natur: 'botanische Federzeichnung in Waldgrün und Erdtönen',
+  nacht: 'dunkelblaue feine Linien, verträumt, mit Mond und Sternen',
+  hand: 'verspielte Doodle-Zeichnung wie mit Fineliner'
+};
+function aiPrompt(kind, tool) {
+  const idea = (($('pidea') || {}).value || '').trim() || 'ein ruhiges Naturmotiv';
+  const look = STYLE_LOOK[state.scheme] || STYLE_LOOK.tusche;
+  const form = kind === 'cover' ? 'für das Deckblatt eines Notizbuchs: Hochformat 3:4, Motiv im unteren Teil, oben freie Fläche für einen Titel'
+    : !state.decor || state.decor.pos === 'corner' ? 'als kleines Motiv für die Ecke einer Notizbuchseite: fast quadratisch, kompakt'
+    : state.decor.pos === 'full' ? 'als ganzseitiges Hintergrundmotiv einer Notizbuchseite: Hochformat 2:3, sehr zart, damit man darüber schreiben kann'
+    : 'als Panoramastreifen für den ' + (state.decor.pos === 'bottom' ? 'unteren' : 'oberen') + ' Rand einer Notizbuchseite: Querformat 3:1';
+  const base = `Erstelle eine eigene, originale Illustration ${form}. Motiv: ${idea}. Stil: ${look}. Weißer Hintergrund, kein Text, kein Rahmen, druckfähig. Bitte nur eigene Motive, keine bekannten Figuren, Marken oder Nachahmungen bestehender Illustrationen.`;
+  return tool === 'claude' ? base + ' Zeichne sie als SVG (nur Linien und Flächen, ohne eingebettete Bilder) und gib sie mir als herunterladbare SVG-Datei.' : base + ' Gib mir das Bild als PNG.';
+}
+function aiButtons(kind) {
+  return `<div class="aibtns" data-k="${kind}"><span>Mit KI erstellen:</span><button type="button" class="link" data-t="chatgpt">ChatGPT</button><button type="button" class="link" data-t="claude">Claude</button><button type="button" class="link" data-t="copy">Anweisung kopieren</button></div>`;
+}
+function wireAi(root) {
+  root.querySelectorAll('.aibtns').forEach(box => box.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const kind = box.dataset.k, t = b.dataset.t;
+    if (t === 'copy') { const p = aiPrompt(kind, 'chatgpt'); try { await navigator.clipboard.writeText(p); toast('Anweisung kopiert. In ChatGPT oder Claude einfügen, Bild speichern und hier hochladen.'); } catch (e) { window.prompt('Anweisung zum Kopieren:', p); } return; }
+    const p = aiPrompt(kind, t);
+    window.open(t === 'claude' ? 'https://claude.ai/new?q=' + encodeURIComponent(p) : 'https://chatgpt.com/?q=' + encodeURIComponent(p), '_blank', 'noopener');
+    toast('Öffnet in einem neuen Tab. Das fertige Bild speichern und hier hochladen.');
+  }));
+}
+
 /* Bild lesen, auf höchstens 1800 px verkleinern (passt in den Browserspeicher), Transparenz bleibt */
 async function readPicture(f) {
   if (f.size > 15e6) throw new Error('Das Bild ist zu groß (höchstens 15 MB).');
@@ -317,9 +349,12 @@ function stepMotiv(c) {
     <div class="card"><h3>Stil</h3><div class="schemes" id="styles"></div>
       <label class="row"><span>Name</span><input type="text" id="ptitle" maxlength="60" value="${esc(h.title || '')}" placeholder="z. B. Mein Ideenbuch"></label></div>
     <div class="card"><h3>Bilder</h3>
+      <label class="row"><span>Idee</span><input type="text" id="pidea" maxlength="160" value="${esc(sessionStorage.getItem('bloqo-idee') || '')}" placeholder="z. B. Igel mit Hut zwischen Wildblumen"></label>
       <div class="row"><span>Deckblatt</span><div class="pics"><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span></span>${aiButtons('cover')}</div>
       ${state.logo ? `<div class="row"><span>Im Kopf</span><div class="segs" id="pmode">${[['logo', 'Bild'], ['both', 'Bild + Name'], ['text', 'Name']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="row"><span>Seiten</span><div class="pics"><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span></span>${aiButtons('decor')}</div>
       ${state.decor ? `<div class="row"><span>Lage</span><div class="segs" id="dpos2">${[['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']].map(([v, l]) => `<button type="button" data-v="${v}" class="${state.decor.pos === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <label class="row"><span>Deckkraft</span><input type="range" id="dop" min="5" max="70" step="1" value="${Math.round(state.decor.opacity * 100)}"><em id="dopv">${Math.round(state.decor.opacity * 100)} %</em></label>` : ''}
     </div>
@@ -332,6 +367,8 @@ function stepMotiv(c) {
     b.onclick = async () => { curScheme = st.sc; applyScheme(state, st.sc); state.brandFont = { family: st.font.name, category: st.font.category }; state.header.font = (await ensureFonts(state)) ? 'brand' : 'sans'; render(); };
     S.appendChild(b);
   });
+  wireAi(c);
+  $('pidea').oninput = e => { try { sessionStorage.setItem('bloqo-idee', e.target.value); } catch (x) {} };
   $('ptitle').oninput = e => { state.header.title = e.target.value; state.name = ('Notizbuch ' + e.target.value).trim().slice(0, 80); renderShow(); save(); };
   $('upcover').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };
   $('updecor').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.decor = { src: p.src, w: p.w, h: p.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); } catch (ex) { toast(ex.message); } };
