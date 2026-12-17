@@ -1,5 +1,5 @@
 /* PDF-Export für Assistent und Editor: Druckerei (alle Blätter, Beschnitt, Schnittmarken) und A4-Bögen */
-import { pageSize, buildScene, pageDesign, sheetList } from './engine.js';
+import { pageSize, buildScene, pageDesign, sheetList, bindEdge } from './engine.js';
 
 let TP = null;
 function paintItems(pt, items, ox, oy) {
@@ -40,8 +40,57 @@ export async function printPdf(st, measure, textPath) {
   return { blob: await doc.build(), pages: doc.pages.length };
 }
 
+/* Lochoptimiert für Atoma (A5 und A6 mit Bindung links): jede Bindekante liegt an einer Werkskante des A4-Bogens,
+   so wird der ganze Stapel vor dem Schneiden gelocht. Schneiden und Stapeln: Fach k trägt die Blätter k·S bis k·S+S−1.
+   A4 hochkant, beidseitig „an der langen Kante spiegeln“. */
+const PUNCH = {
+  // Fächer: Mittelpunkt (mm), Platz (mm), Zielkante der Bindung auf dem Bogen
+  A5: [{ cx: 105, cy: 74, edge: 'top' }, { cx: 105, cy: 223, edge: 'bottom' }], // Seite bündig an der Bogenkante
+  A6: [{ cx: 52.5, cy: 74.25, edge: 'left' }, { cx: 157.5, cy: 74.25, edge: 'right' }, { cx: 52.5, cy: 222.75, edge: 'left' }, { cx: 157.5, cy: 222.75, edge: 'right' }]
+};
+const VEC = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+function turnTo(from, to) { // Drehung (Grad, Uhrzeigersinn) von Kante „from“ auf Kante „to“
+  const [a, b] = VEC[from], [c, d] = VEC[to];
+  for (const deg of [0, 90, 180, 270]) { const r = deg * Math.PI / 180; const x = Math.round(a * Math.cos(r) - b * Math.sin(r)), y = Math.round(a * Math.sin(r) + b * Math.cos(r)); if (x === c && y === d) return deg; }
+  return 0;
+}
+export function punchLayout(st) { return st.binding !== 'top' && (st.format === 'A5' || st.format === 'A6') && st.orientation !== 'landscape' ? st.format : null; }
+
+async function punchPdf(st, measure, fmt) {
+  const { W, H } = pageSize(st);
+  const slots = PUNCH[fmt], k = slots.length;
+  const doc = new MiniPDF(st.name);
+  const cache = {};
+  const scene = (i, s) => cache[i + s] || (cache[i + s] = buildScene(pageDesign(st, i), s, 0, measure));
+  const list = sheetList(st), S = Math.ceil(list.length / k);
+  for (let sheet = 0; sheet < S; sheet++) {
+    for (const s of sides(st)) {
+      const pt = doc.painter(297);
+      slots.forEach((sl, j) => {
+        const pi = list[j * S + sheet];
+        if (pi == null) return;
+        // Rückseite: Bogen wird an der langen Kante gewendet, also links und rechts tauschen
+        const pos = s === 'back' ? { cx: 210 - sl.cx, cy: sl.cy, edge: sl.edge === 'left' ? 'right' : sl.edge === 'right' ? 'left' : sl.edge } : sl;
+        const own = bindEdge(st, s);
+        const deg = turnTo(own, pos.edge);
+        const ox = pos.cx - W / 2, oy = pos.cy - H / 2;
+        pt.save(); pt.rotate(deg, pos.cx, pos.cy); pt.clipRect(ox, oy, W, H); paintItems(pt, scene(pi, s).items, ox, oy); pt.restore();
+      });
+      // Schnittmarken: kurze Striche genau auf den Schnittlinien, nur auf der Vorderseite
+      if (s === 'front') {
+        pt.line(4, 148.5, 9, 148.5, '#9a9a9a', 0.15); pt.line(201, 148.5, 206, 148.5, '#9a9a9a', 0.15);
+        if (fmt === 'A6') { pt.line(105, 4, 105, 9, '#9a9a9a', 0.15); pt.line(105, 288, 105, 293, '#9a9a9a', 0.15); }
+      }
+      doc.addPage({ w: 210, h: 297, ops: pt.ops });
+    }
+  }
+  return { blob: await doc.build(), sheets: S, perSheet: k, punch: fmt, piles: k };
+}
+
 export async function homePdf(st, measure, textPath) {
   TP = textPath || null;
+  const pf = punchLayout(st);
+  if (pf) return punchPdf(st, measure, pf);
   const { W, H } = pageSize(st);
   let best = null;
   for (const pr of [5, 0]) for (const [aw, ah] of [[210, 297], [297, 210]]) {

@@ -101,6 +101,12 @@
       return {
         ops,
         save() { ops.push('q'); }, restore() { ops.push('Q'); },
+        // Drehen um einen Punkt (mm), deg im Uhrzeigersinn wie auf dem Bildschirm
+        rotate(deg, cx, cy) {
+          const a = -deg * Math.PI / 180, c = Math.round(Math.cos(a) * 1e6) / 1e6, s = Math.round(Math.sin(a) * 1e6) / 1e6;
+          const px = cx * PT, py = (pageHmm - cy) * PT;
+          ops.push(`${n(c)} ${n(s)} ${n(-s)} ${n(c)} ${n(px - c * px + s * py)} ${n(py - s * px - c * py)} cm`);
+        },
         clipRect(x, y, w, h) { ops.push(`${X(x)} ${Y(y + h)} ${L(w)} ${L(h)} re W n`); },
         alpha(a) { if (a < 1) ops.push(`/${self.gsName(a)} gs`); },
         line(x1, y1, x2, y2, col, wmm, dash) {

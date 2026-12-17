@@ -510,7 +510,7 @@ function stepDone(c) {
         <p class="fine">Logo und Druckdatei gehen automatisch mit. Ringe und Umschlag nicht enthalten. Alle Preise zzgl. 19 % USt. <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutz</a> · <a href="/impressum/" target="_blank" rel="noopener">Impressum</a></p>
       </form>`}
     </div>
-    <div class="choice slim"><h3>Selbst drucken</h3><div class="btns"><button type="button" id="pdf1">PDF Druckerei</button><button type="button" id="pdf2">PDF zu Hause (A4)</button><button type="button" id="share">Link teilen</button></div></div>`));
+    <div class="choice slim"><h3>Selbst drucken</h3><div class="btns"><button type="button" id="pdf1">PDF Druckerei</button><button type="button" id="pdf2" title="A4-Bögen, so angeordnet, dass ganze Stapel vor dem Schneiden gelocht werden">PDF zu Hause (A4)</button><button type="button" id="share">Link teilen</button></div></div>`));
   if (!order.sent) {
     $('paper').querySelectorAll('button').forEach(b => b.onclick = () => { order.paper = b.dataset.v; sessionStorage.setItem('bloqo-paper', order.paper); render(); });
     const setBlocks = v => { order.blocks = Math.max(1, Math.min(500, Math.round(v) || 1)); render(); };
@@ -520,7 +520,25 @@ function stepDone(c) {
     $('ask').onsubmit = e => { e.preventDefault(); sendRequest(new FormData(e.target), q); };
   }
   $('pdf1').onclick = () => guard(async () => { const r = await printPdf(state, M, textPath); download(r.blob, fileBase() + '_druckerei.pdf'); toast(`PDF mit ${blockSheets()} Blatt, 3 mm Beschnitt und Schnittmarken.`); });
-  $('pdf2').onclick = () => guard(async () => { const r = await homePdf(state, M, textPath); download(r.blob, fileBase() + '_a4.pdf'); toast(`${r.sheets} A4-Bögen mit je ${r.perSheet} Blatt. In Originalgröße drucken${r.tight ? ', am besten randlos' : ''}.`); });
+  $('pdf2').onclick = () => guard(async () => {
+    const r = await homePdf(state, M, textPath);
+    download(r.blob, fileBase() + (r.punch ? '_a4_zum_lochen.pdf' : '_a4.pdf'));
+    if (!r.punch) { toast(`${r.sheets} A4-Bögen mit je ${r.perSheet} Blatt. In Originalgröße drucken${r.tight ? ', am besten randlos' : ''}.`); return; }
+    // Anleitung zum lochoptimierten PDF direkt unter den Knöpfen
+    const card = $('pdf2').closest('.choice');
+    let g = card.querySelector('.punchguide');
+    if (!g) { g = html('<div class="punchguide"></div>').firstElementChild; card.append(g); }
+    const a5 = r.punch === 'A5', duplex = state.back.on;
+    g.innerHTML = `<b>So geht's schnell (${r.sheets} A4-Bögen, je ${r.perSheet} Blatt)</b><ol>
+      <li>Drucken: A4 hochkant, Originalgröße (100 %)${duplex ? ', beidseitig, an der langen Kante spiegeln' : ''}.</li>
+      ${a5 ? `<li>Stapel lochen, Locher auf A5: obere Kante einlegen und lochen, Stapel drehen, untere Kante lochen.</li>
+      <li>Einmal quer in der Mitte schneiden (Marken am Rand).</li>
+      <li>Untere Hälften unter die oberen legen: fertig sortiert.</li>`
+      : `<li>Einmal quer in der Mitte schneiden (Marken am Rand).</li>
+      <li>Jeden Streifen lochen, Locher auf A6: linke Kante, Stapel drehen, rechte Kante.</li>
+      <li>Längs in der Mitte schneiden, dann die vier Stapel in dieser Reihenfolge aufeinander: oben links, oben rechts, unten links, unten rechts.</li>`}
+    </ol><p>Die Bindekanten liegen alle an den Kanten des Bogens. Darum wird vor dem Schneiden gelocht: Die Werkskante ist der genaue Anschlag.</p>`;
+  });
   $('share').onclick = () => guard(async () => {
     const link = await shareLink();
     const card = $('share').closest('.choice');
