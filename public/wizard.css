@@ -409,3 +409,7 @@ a{color:var(--ink2)}
 .pe .row{margin-top:8px}
 .pe .segs button{font-size:13px; padding:6px 4px}
 .pe .muted{font-style:normal; color:var(--mute); font-size:13px}
+.cvrow{grid-template-columns:72px 1fr auto}
+.cvrow input[type=range]{grid-column:auto; min-width:0}
+.cvrow .segs.mini{grid-column:auto; padding:2px}
+.cvrow .segs.mini button{padding:4px 10px; font-size:15px}

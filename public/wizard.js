@@ -329,6 +329,19 @@ function fontRow(F) {
   F.append(btn, pop);
 }
 
+/* Deckblatt: Lage von Bild und Text */
+function coverRows() {
+  const h = state.header, y = Math.round(+h.coverY || 40);
+  return `<div class="row cvrow"><span>Deckblatt</span><input type="range" id="cvy" min="8" max="92" step="1" value="${y}" title="Höhe von Bild und Text auf dem Deckblatt" aria-label="Höhe auf dem Deckblatt"><div class="segs mini" id="cvx" aria-label="Ausrichtung">${[['left', '⇤', 'Links'], ['center', '↔', 'Mitte'], ['right', '⇥', 'Rechts']].map(([v, l, t]) => `<button type="button" data-v="${v}" title="${t}" class="${(h.coverAlign || 'center') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+}
+function wireCover() {
+  const r = $('cvy'); if (!r) return;
+  // beim Verschieben das Deckblatt zeigen
+  const showCover = () => { const ci = state.pages.findIndex(p => p.pattern.type === 'cover'); if (ci >= 0 && viewIdx !== ci) viewIdx = ci; };
+  r.oninput = e => { state.header.coverY = +e.target.value; showCover(); renderShow(); save(); };
+  $('cvx').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.coverAlign = b.dataset.v; showCover(); render(); });
+}
+
 /* Privatmodus, Schritt 1: eigene Bilder und ein Stil */
 const STYLES = [
   { id: 'tusche', name: 'Tusche', sc: { id: 'tusche', accent: '#1d232b', text: '#1d232b', line: '#c9ccd1' }, font: { name: 'Lora', category: 'serif' } },
@@ -386,7 +399,8 @@ function stepMotiv(c) {
   c.append(html(`<h1>Euer eigenes Notizbuch</h1>
     <p class="lead">Eigene Bilder hochladen, Stil wählen. Alles bleibt in eurem Browser und ist nur für den privaten Gebrauch.</p>
     <div class="card"><h3>Stil</h3><div class="schemes" id="styles"></div>
-      <label class="row"><span>Name</span><input type="text" id="ptitle" maxlength="60" value="${esc(h.title || '')}" placeholder="z. B. Mein Ideenbuch"></label></div>
+      <label class="row"><span>Name</span><input type="text" id="ptitle" maxlength="60" value="${esc(h.title || '')}" placeholder="z. B. Mein Ideenbuch"></label>
+      ${state.pages.some(p => p.pattern.type === 'cover') ? coverRows() : ''}</div>
     <div class="card"><h3>Bilder</h3>
       <label class="row"><span>Idee</span><input type="text" id="pidea" maxlength="160" value="${esc(sessionStorage.getItem('bloqo-idee') || '')}" placeholder="z. B. Igel mit Hut zwischen Wildblumen"></label>
       <div class="row"><span>Deckblatt</span><div class="pics"><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
@@ -406,7 +420,7 @@ function stepMotiv(c) {
     b.onclick = async () => { curScheme = st.sc; applyScheme(state, st.sc); state.brandFont = { family: st.font.name, category: st.font.category }; state.header.font = (await ensureFonts(state)) ? 'brand' : 'sans'; render(); };
     S.appendChild(b);
   });
-  wireAi(c);
+  wireAi(c); wireCover();
   $('pidea').oninput = e => { try { sessionStorage.setItem('bloqo-idee', e.target.value); } catch (x) {} };
   $('ptitle').oninput = e => { state.header.title = e.target.value; state.name = ('Notizbuch ' + e.target.value).trim().slice(0, 80); renderShow(); save(); };
   $('upcover').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };
@@ -462,6 +476,7 @@ function stepLogo(c) {
       ${headMode() !== 'logo' ? `<label class="row"><span>Text</span><input type="text" id="ttext" maxlength="60" value="${esc(state.header.title)}" placeholder="Firmenname"></label>` : ''}
       <div class="row"><span>Position</span><div class="segs" id="lpos">${[['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].map(([k, l]) => `<button type="button" data-v="${k}" class="${state.header.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="row"><span>Datum</span><div class="segs" id="dpos"></div></div>
+      ${state.pages.some(p => p.pattern.type === 'cover') ? coverRows() : ''}
       <div class="row top"><span>Farben</span><div class="schemes" id="dots"></div></div>
       <div class="row"><span>Schrift</span><div id="fonts"></div></div>
       ${brand && brand.decor && brand.decor.length ? `<div class="row top"><span>Grafik</span><div class="decor" id="decor"></div></div>` : ''}</div>`);
@@ -479,7 +494,7 @@ function stepLogo(c) {
     if (!cands.length || !brand || !brand.picked) { const cur = document.createElement('div'); cur.className = 'logo on'; cur.innerHTML = `<img alt="" src="${state.logo.src}">`; L.prepend(cur); }
     $('lsize').oninput = e => { state.header.logoH = +e.target.value; $('lsv').textContent = String(e.target.value).replace('.', ',') + ' mm'; renderShow(); save(); };
     $('lpos').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.logoPos = b.dataset.v; render(); });
-    dateRow($('dpos'));
+    dateRow($('dpos')); wireCover();
     $('lmode').querySelectorAll('button').forEach(b => b.onclick = () => {
       const v = b.dataset.v;
       state.header.useLogo = v !== 'text'; state.header.textWithLogo = v === 'both';

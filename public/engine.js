@@ -12,7 +12,7 @@ export const DEFAULTS = {
   pattern: { type: 'lined', spacing: 7, color: '#b9c2cc', weight: 0.2, dot: 0.5, marginLine: false, marginPos: 20, marginColor: '#e0a3a3' },
   header: {
     on: true, height: 18, title: 'Firmenname', subtitle: '', font: 'sans', bold: true,
-    titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22, logoH: 12,
+    titleSize: 13, subSize: 8, color: '#1f3a5f', align: 'left', logoPos: 'left', logoW: 22, logoH: 12, coverY: 40, coverAlign: 'center',
     dateLabel: 'Datum', datePos: 'right', rule: true, useLogo: true, textWithLogo: false
   },
   logo: null, // {src, w, h}
@@ -64,6 +64,7 @@ export const ENUMS = {
   'header.align': ['left', 'center', 'right'],
   'header.logoPos': ['left', 'center', 'right'],
   'header.datePos': ['right', 'center', 'none'],
+  'header.coverAlign': ['left', 'center', 'right'],
   'footer.align': ['left', 'center', 'right'],
   'band.pos': ['none', 'binding', 'outer', 'top']
 };
@@ -71,7 +72,7 @@ export const ENUMS = {
 const NUMS = {
   customW: [30, 420], customH: [30, 420], holeZone: [0, 40], margin: [0, 40],
   'pattern.spacing': [2, 30], 'pattern.weight': [0.05, 2], 'pattern.dot': [0.1, 3], 'pattern.marginPos': [0, 100],
-  'header.height': [6, 80], 'header.titleSize': [4, 60], 'header.subSize': [4, 40], 'header.logoW': [5, 150], 'header.logoH': [4, 40],
+  'header.height': [6, 80], 'header.titleSize': [4, 60], 'header.subSize': [4, 40], 'header.logoW': [5, 150], 'header.logoH': [4, 40], 'header.coverY': [8, 92],
   'footer.size': [4, 30], 'band.width': [0, 40], 'watermark.opacity': [0, 1], 'watermark.size': [5, 100],
   'print.bleed': [0, 10], 'holes.count': [1, 40], 'holes.pitch': [3, 60], 'holes.edge': [1, 30], 'holes.head': [1, 20], 'holes.slot': [0.5, 15]
 };
@@ -294,21 +295,24 @@ export function buildScene(st, s, bleed, measure) {
   let top = y0;
   const isCover = p.type === 'cover';
   if (isCover && s === 'front') {
-    const midY = y0 + (y1 - y0) * 0.4;
+    // Deckblatt: Höhe (coverY in % der Fläche) und Ausrichtung frei wählbar, Bild und Text wandern gemeinsam
+    const midY = y0 + (y1 - y0) * (+h.coverY || 40) / 100, al = h.coverAlign || 'center';
+    const ax = w => al === 'left' ? x0 : al === 'right' ? x1 - w : x0 + (cw - w) / 2;
     if (st.logo && st.logo.src) {
       let lw2 = cw * 0.55, lh2 = lw2 * st.logo.h / st.logo.w;
       if (lh2 > (y1 - y0) * 0.3) { lh2 = (y1 - y0) * 0.3; lw2 = lh2 * st.logo.w / st.logo.h; }
-      out.push({ t: 'image', key: 'logo', src: st.logo.src, x: x0 + (cw - lw2) / 2, y: midY - lh2, w: lw2, h: lh2 });
+      out.push({ t: 'image', key: 'logo', src: st.logo.src, x: ax(lw2), y: Math.max(y0, midY - lh2), w: lw2, h: lh2 });
     }
     const tf = h.font + (h.bold ? '-b' : '');
     let by = midY + 14;
     for (const [txt, size, font] of [[h.title, +h.titleSize * 1.6, tf], [h.subtitle, +h.subSize * 1.5, h.font]]) {
       if (!txt || (st.logo && st.logo.src && !h.textWithLogo)) continue;
       const t2 = fitText(measure, txt, size, font, cw);
-      out.push({ t: 'text', s: t2, x: x0 + (cw - measure(t2, size, font)) / 2, y: by, size, font, c: h.color });
+      out.push({ t: 'text', s: t2, x: ax(measure(t2, size, font)), y: by, size, font, c: h.color });
       by += size * MM * 1.6;
     }
-    out.push({ t: 'line', x1: x0 + cw * 0.4, y1: by + 2, x2: x0 + cw * 0.6, y2: by + 2, c: st.accent, w: 0.5 });
+    const lw = cw * 0.2;
+    out.push({ t: 'line', x1: ax(lw), y1: by + 2, x2: ax(lw) + lw, y2: by + 2, c: st.accent, w: 0.5 });
   }
   if (s === 'front' && h.on && !isCover) {
     // Kopf: Höhe ergibt sich aus Logo und Text, Logo in fester Größe (logoH in mm)
