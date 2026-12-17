@@ -114,7 +114,7 @@ function pageEditor() {
   return `<div class="pe" id="pe"><div class="pe-head"><b>${esc(pg.name || PATTERN_NAMES[pg.pattern.type])} · ${pg.count}×</b><button type="button" class="link" id="peclose">Fertig</button></div>
     <div class="row"><span>Kopf</span>${seg('pehead', [['', 'Wie Block'], ['logo', img], ['both', img + ' + Text'], ['text', 'Text'], ['none', 'Ohne']], pg.head || '')}</div>
     <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
-    ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
+    ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
     ${d && pg.decorMode === 'own' ? `<div class="row"><span>Lage</span>${seg('pepos', [['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']], d.pos)}</div>
     <label class="row"><span>Deckkraft</span><input type="range" id="peop" min="5" max="70" step="1" value="${Math.round(d.opacity * 100)}"><em id="peopv">${Math.round(d.opacity * 100)} %</em></label>` : ''}
   </div>`;
@@ -136,6 +136,7 @@ function wirePageEditor() {
     try { const pic = await readPicture(f); pg.decor = { src: pic.src, w: pic.w, h: pic.h, opacity: pg.decor ? pg.decor.opacity : 0.2, pos: pg.decor ? pg.decor.pos : 'full' }; pg.decorMode = 'own'; pageEditOwn = false; after(); }
     catch (ex) { toast(ex.message); }
   };
+  const pgal = $('pegal'); if (pgal) pgal.onclick = e => { e.stopPropagation(); openGallery(e.target, g => { pg.decor = { src: g.src, w: g.w, h: g.h, opacity: pg.decor ? pg.decor.opacity : 0.2, pos: pg.decor ? pg.decor.pos : 'full' }; pg.decorMode = 'own'; pageEditOwn = false; renderShow(); save(); }); };
   const ps = $('pepos'); if (ps) ps.querySelectorAll('button').forEach(b => b.onclick = () => { pg.decor.pos = b.dataset.v; after(); });
   const r = $('peop'); if (r) r.oninput = e => { pg.decor.opacity = +e.target.value / 100; $('peopv').textContent = e.target.value + ' %'; $('mock').innerHTML = mockup(state, viewIdx); save(); };
 }
@@ -329,6 +330,35 @@ function fontRow(F) {
   F.append(btn, pop);
 }
 
+/* Galerie: eigene Bilder nur im Browser (IndexedDB), mehrere auf einmal, überall auswählbar */
+let gallery = [];
+function galDb() {
+  return new Promise((res, rej) => { const r = indexedDB.open('bloqo-galerie', 1); r.onupgradeneeded = () => r.result.createObjectStore('bilder', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+async function galTx(mode, fn) { const db = await galDb(); return new Promise((res, rej) => { const tx = db.transaction('bilder', mode); const st = tx.objectStore('bilder'); const out = fn(st); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : out); tx.onerror = () => rej(tx.error); }); }
+async function galLoad() { try { gallery = await galTx('readonly', st => st.getAll()) || []; } catch (e) { gallery = []; } }
+async function galAdd(files) {
+  let n = 0;
+  for (const f of files) { try { const p = await readPicture(f); await galTx('readwrite', st => st.add({ src: p.src, w: p.w, h: p.h, name: f.name.slice(0, 80), t: Date.now() })); n++; } catch (e) { toast(`${f.name}: ${e.message}`); } }
+  await galLoad(); return n;
+}
+async function galDel(id) { await galTx('readwrite', st => st.delete(id)); await galLoad(); }
+/* Auswahlfeld mit den Galeriebildern an einem Anker; onPick(bild) */
+function openGallery(anchor, onPick) {
+  document.querySelectorAll('.galpop').forEach(o => o.remove());
+  const pop = document.createElement('div'); pop.className = 'pop galpop';
+  const draw = () => {
+    pop.innerHTML = `<p class="ptitle">Eure Galerie</p><div class="galgrid">${gallery.map(g => `<button type="button" data-id="${g.id}" title="${esc(g.name || '')}"><img src="${g.src}" alt=""></button>`).join('')}<label class="galadd" title="Bilder hinzufügen">+<input type="file" multiple accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label></div>${gallery.length ? '' : '<p class="pnote">Noch leer. Mit + mehrere Bilder auf einmal hinzufügen.</p>'}`;
+    pop.querySelectorAll('.galgrid button').forEach(b => b.onclick = () => { const g = gallery.find(x => x.id === +b.dataset.id); pop.remove(); if (g) onPick(g); });
+    pop.querySelector('input').onchange = async e => { const n = await galAdd([...e.target.files]); if (n) toast(`${n} Bild${n > 1 ? 'er' : ''} in der Galerie.`); draw(); };
+  };
+  draw();
+  pop.onclick = e => e.stopPropagation();
+  anchor.closest('.pickwrap, .row, .pe').appendChild(pop);
+  setTimeout(() => document.addEventListener('click', function off() { pop.remove(); document.removeEventListener('click', off); }), 0);
+}
+galLoad().then(() => drawGalStrip());
+
 /* Deckblatt: Lage von Bild und Text */
 function coverRows() {
   const h = state.header, y = Math.round(+h.coverY || 40);
@@ -340,6 +370,15 @@ function wireCover() {
   const showCover = () => { const ci = state.pages.findIndex(p => p.pattern.type === 'cover'); if (ci >= 0 && viewIdx !== ci) viewIdx = ci; };
   r.oninput = e => { state.header.coverY = +e.target.value; showCover(); renderShow(); save(); };
   $('cvx').querySelectorAll('button').forEach(b => b.onclick = () => { state.header.coverAlign = b.dataset.v; showCover(); render(); });
+}
+
+/* Galerie als Leiste: Vorschaubilder, Löschen, mehrere hinzufügen */
+function drawGalStrip() {
+  const el = $('galstrip'); if (!el) return;
+  el.innerHTML = gallery.slice(-7).reverse().map(g => `<span class="gi"><img src="${g.src}" alt="" title="${esc(g.name || '')}"><button type="button" data-id="${g.id}" aria-label="Löschen" title="Aus der Galerie löschen">×</button></span>`).join('')
+    + `<label class="galadd" title="Mehrere Bilder auf einmal hinzufügen">+ Bilder<input type="file" multiple accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${gallery.length > 7 ? `<em class="muted">+${gallery.length - 7}</em>` : ''}`;
+  el.querySelector('input').onchange = async e => { const n = await galAdd([...e.target.files]); if (n) toast(`${n} Bild${n > 1 ? 'er' : ''} in der Galerie. Jetzt bei Deckblatt oder Seiten „Aus Galerie“ wählen.`); drawGalStrip(); };
+  el.querySelectorAll('.gi button').forEach(b => b.onclick = async () => { await galDel(+b.dataset.id); drawGalStrip(); });
 }
 
 /* Privatmodus, Schritt 1: eigene Bilder und ein Stil */
@@ -402,11 +441,12 @@ function stepMotiv(c) {
       <label class="row"><span>Name</span><input type="text" id="ptitle" maxlength="60" value="${esc(h.title || '')}" placeholder="z. B. Mein Ideenbuch"></label>
       ${state.pages.some(p => p.pattern.type === 'cover') ? coverRows() : ''}</div>
     <div class="card"><h3>Bilder</h3>
+      <div class="row"><span>Galerie</span><div class="galstrip" id="galstrip"></div></div>
       <label class="row"><span>Idee</span><input type="text" id="pidea" maxlength="160" value="${esc(sessionStorage.getItem('bloqo-idee') || '')}" placeholder="z. B. Igel mit Hut zwischen Wildblumen"></label>
-      <div class="row"><span>Deckblatt</span><div class="pics"><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span>Deckblatt</span><div class="pics"><button type="button" class="link" id="galcover">Aus Galerie</button><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
       <div class="row"><span></span>${aiButtons('cover')}</div>
       ${state.logo ? `<div class="row"><span>Im Kopf</span><div class="segs" id="pmode">${[['logo', 'Bild'], ['both', 'Bild + Name'], ['text', 'Name']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
-      <div class="row"><span>Seiten</span><div class="pics"><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span>Seiten</span><div class="pics"><button type="button" class="link" id="galdecor">Aus Galerie</button><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
       <div class="row"><span></span>${aiButtons('decor')}</div>
       ${state.decor ? `<div class="row"><span>Lage</span><div class="segs" id="dpos2">${[['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']].map(([v, l]) => `<button type="button" data-v="${v}" class="${state.decor.pos === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <label class="row"><span>Deckkraft</span><input type="range" id="dop" min="5" max="70" step="1" value="${Math.round(state.decor.opacity * 100)}"><em id="dopv">${Math.round(state.decor.opacity * 100)} %</em></label>` : ''}
@@ -420,7 +460,9 @@ function stepMotiv(c) {
     b.onclick = async () => { curScheme = st.sc; applyScheme(state, st.sc); state.brandFont = { family: st.font.name, category: st.font.category }; state.header.font = (await ensureFonts(state)) ? 'brand' : 'sans'; render(); };
     S.appendChild(b);
   });
-  wireAi(c); wireCover();
+  wireAi(c); wireCover(); drawGalStrip();
+  $('galcover').onclick = e => { e.stopPropagation(); openGallery(e.target, g => { state.logo = { src: g.src, w: g.w, h: g.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); }); };
+  $('galdecor').onclick = e => { e.stopPropagation(); openGallery(e.target, g => { state.decor = { src: g.src, w: g.w, h: g.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); }); };
   $('pidea').oninput = e => { try { sessionStorage.setItem('bloqo-idee', e.target.value); } catch (x) {} };
   $('ptitle').oninput = e => { state.header.title = e.target.value; state.name = ('Notizbuch ' + e.target.value).trim().slice(0, 80); renderShow(); save(); };
   $('upcover').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };

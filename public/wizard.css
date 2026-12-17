@@ -413,3 +413,20 @@ a{color:var(--ink2)}
 .cvrow input[type=range]{grid-column:auto; min-width:0}
 .cvrow .segs.mini{grid-column:auto; padding:2px}
 .cvrow .segs.mini button{padding:4px 10px; font-size:15px}
+
+/* Galerie */
+.galstrip{grid-column:2/-1; display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.galstrip .gi{position:relative; width:46px; height:46px; border-radius:8px; background:#f1efe9; display:grid; place-items:center}
+.galstrip .gi img{max-width:40px; max-height:40px; object-fit:contain}
+.galstrip .gi button{position:absolute; top:-6px; right:-6px; width:18px; height:18px; border-radius:50%; border:0; background:#16233a; color:#fff; font-size:12px; line-height:1; display:none}
+.galstrip .gi:hover button{display:block}
+.galadd{display:inline-flex; align-items:center; justify-content:center; min-width:46px; height:46px; padding:0 10px; border:1.5px dashed #c9c4b8; border-radius:8px; font-size:13px; font-weight:600; color:var(--ink2); cursor:pointer}
+.galadd:hover{border-color:var(--ink)}
+.pics{flex-wrap:wrap}
+.pop.galpop{width:min(380px, 86vw); left:auto; right:0; top:calc(100% + 6px); z-index:30}
+.galgrid{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; max-height:260px; overflow:auto; padding:2px}
+.galgrid button,.galgrid .galadd{height:72px; min-width:0; border:1px solid var(--line); background:#f6f3ec; border-radius:10px; display:grid; place-items:center; padding:4px; cursor:pointer}
+.galgrid button:hover{border-color:var(--ink)}
+.galgrid img{max-width:100%; max-height:62px; object-fit:contain}
+.galgrid .galadd{font-size:24px; border-style:dashed}
+.row,.pe{position:relative}
