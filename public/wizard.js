@@ -101,12 +101,51 @@ function renderShow() {
   $('mock').innerHTML = mockup(state, viewIdx);
   renderPager();
 }
+/* Seite einzeln anpassen: Kopf und Hintergrund je Seitenart, sonst wie der Block */
+let pageEditOpen = false;
+function pageEditor() {
+  const pg = state.pages[viewIdx];
+  if (!pg || pg.pattern.type === 'cover') return '';
+  const custom = pg.head || pg.decorMode;
+  if (!pageEditOpen) return `<button type="button" class="link pe-open" id="peopen">${custom ? 'Diese Seite: eigene Einstellungen ändern' : 'Diese Seite anpassen'}</button>`;
+  const img = PRIVAT ? 'Bild' : 'Logo';
+  const seg = (id, opts, cur) => `<div class="segs" id="${id}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const d = pg.decor;
+  return `<div class="pe" id="pe"><div class="pe-head"><b>${esc(pg.name || PATTERN_NAMES[pg.pattern.type])} · ${pg.count}×</b><button type="button" class="link" id="peclose">Fertig</button></div>
+    <div class="row"><span>Kopf</span>${seg('pehead', [['', 'Wie Block'], ['logo', img], ['both', img + ' + Text'], ['text', 'Text'], ['none', 'Ohne']], pg.head || '')}</div>
+    <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
+    ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
+    ${d && pg.decorMode === 'own' ? `<div class="row"><span>Lage</span>${seg('pepos', [['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']], d.pos)}</div>
+    <label class="row"><span>Deckkraft</span><input type="range" id="peop" min="5" max="70" step="1" value="${Math.round(d.opacity * 100)}"><em id="peopv">${Math.round(d.opacity * 100)} %</em></label>` : ''}
+  </div>`;
+}
+let pageEditOwn = false;
+function wirePageEditor() {
+  const op = $('peopen'); if (op) op.onclick = () => { pageEditOpen = true; renderPager(); };
+  const pg = state.pages[viewIdx]; if (!pg || !$('pe')) return;
+  $('peclose').onclick = () => { pageEditOpen = false; pageEditOwn = false; renderPager(); };
+  const after = () => { renderShow(); save(); };
+  $('pehead').querySelectorAll('button').forEach(b => b.onclick = () => { pg.head = b.dataset.v; after(); });
+  $('pedec').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const v = b.dataset.v;
+    if (v === 'own' && !pg.decor) { pageEditOwn = true; renderPager(); return; }
+    pg.decorMode = v; pageEditOwn = false; after();
+  });
+  const up = $('peup'); if (up) up.onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const pic = await readPicture(f); pg.decor = { src: pic.src, w: pic.w, h: pic.h, opacity: pg.decor ? pg.decor.opacity : 0.2, pos: pg.decor ? pg.decor.pos : 'full' }; pg.decorMode = 'own'; pageEditOwn = false; after(); }
+    catch (ex) { toast(ex.message); }
+  };
+  const ps = $('pepos'); if (ps) ps.querySelectorAll('button').forEach(b => b.onclick = () => { pg.decor.pos = b.dataset.v; after(); });
+  const r = $('peop'); if (r) r.oninput = e => { pg.decor.opacity = +e.target.value / 100; $('peopv').textContent = e.target.value + ' %'; $('mock').innerHTML = mockup(state, viewIdx); save(); };
+}
 function renderPager() {
   const n = state.pages.length;
   const thumbs = n > 1 ? `<div class="pager"><button type="button" class="pg-prev" aria-label="Vorige Seite" ${viewIdx === 0 ? 'disabled' : ''}>‹</button><div class="thumbs">${state.pages.map((p, i) =>
     `<button type="button" data-i="${i}" class="${i === viewIdx ? 'on' : ''}" title="${p.count}× ${esc(p.name || PATTERN_NAMES[p.pattern.type])}">${pageSvg(state, i, '#ffffff')}<span>${p.count}×</span></button>`).join('')}</div><button type="button" class="pg-next" aria-label="Nächste Seite" ${viewIdx === n - 1 ? 'disabled' : ''}>›</button></div>
     <span class="pg-name">${esc(state.pages[viewIdx].name || PATTERN_NAMES[state.pages[viewIdx].pattern.type])} · ${state.pages[viewIdx].count}×</span>` : '';
-  $('caption').innerHTML = `<b>${esc(caption())}</b>${thumbs}`;
+  $('caption').innerHTML = `<b>${esc(caption())}</b>${thumbs}${pageEditor()}`;
+  wirePageEditor();
   if (n > 1) {
     $('caption').querySelector('.pg-prev').onclick = () => flipTo(viewIdx - 1);
     $('caption').querySelector('.pg-next').onclick = () => flipTo(viewIdx + 1);

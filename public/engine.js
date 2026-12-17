@@ -133,9 +133,7 @@ export function sanitize(input, base) {
   if (!out.pages.length) out.pages = [{ name: '', count: 50, header: true, pattern: clone(out.pattern) }];
   out.brandFont = d.brandFont && /^[A-Za-z0-9 ]{2,50}$/.test(d.brandFont.family || '') ? { family: d.brandFont.family, category: ['sans', 'serif', 'mono'].includes(d.brandFont.category) ? d.brandFont.category : 'sans' } : null;
   if (out.header.font === 'brand' && !out.brandFont) out.header.font = 'sans';
-  const dc = d.decor;
-  out.decor = dc && typeof dc.src === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(dc.src) && +dc.w > 0 && +dc.h > 0
-    ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: ['top', 'bottom', 'corner', 'full'].includes(dc.pos) ? dc.pos : 'top' } : null;
+  out.decor = cleanDecor(d.decor);
   const rf = d.ref;
   out.ref = rf && typeof rf.site === 'string' && /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(rf.site.replace(/^https?:\/\//, '')) && rf.site.length < 200
     ? { site: rf.site.replace(/^https?:\/\//, '').slice(0, 200), logo: typeof rf.logo === 'string' ? rf.logo.slice(0, 600) : '', decor: Number.isInteger(rf.decor) ? Math.max(-1, Math.min(5, rf.decor)) : -1, decorPos: rf.decorPos === 'bottom' ? 'bottom' : 'top', recolor: typeof rf.recolor === 'string' && /^#[0-9a-f]{6}$/i.test(rf.recolor) ? rf.recolor : '' } : null;
@@ -148,6 +146,11 @@ export function sanitize(input, base) {
   return { design: out, warnings };
 }
 
+/* Motiv (Hintergrundgrafik) prüfen: nur Data-URLs von Bildern */
+function cleanDecor(dc) {
+  return dc && typeof dc.src === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(dc.src) && +dc.w > 0 && +dc.h > 0
+    ? { src: dc.src, w: +dc.w, h: +dc.h, opacity: Math.min(1, Math.max(0.05, +dc.opacity || 0.22)), pos: ['top', 'bottom', 'corner', 'full'].includes(dc.pos) ? dc.pos : 'top' } : null;
+}
 const PAT_NUMS = { spacing: [2, 30], weight: [0.05, 2], dot: [0.1, 3], marginPos: [0, 100] };
 function sanitizePage(pg, basePattern, warnings) {
   if (!pg || typeof pg !== 'object') return null;
@@ -157,6 +160,11 @@ function sanitizePage(pg, basePattern, warnings) {
   for (const [k, [lo, hi]] of Object.entries(PAT_NUMS)) { const v = Number(pat[k]); o.pattern[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DEFAULTS.pattern[k]; }
   for (const k of ['color', 'marginColor']) o.pattern[k] = /^#[0-9a-fA-F]{6}$/.test(String(pat[k])) ? String(pat[k]).toLowerCase() : DEFAULTS.pattern[k];
   o.pattern.marginLine = !!pat.marginLine;
+  // eigene Einstellungen je Seitenart: Kopf und Hintergrund (leer = wie der Block)
+  o.head = ['logo', 'both', 'text', 'none'].includes(pg.head) ? pg.head : '';
+  o.decor = cleanDecor(pg.decor);
+  o.decorMode = pg.decorMode === 'none' ? 'none' : pg.decorMode === 'own' && o.decor ? 'own' : '';
+  if (o.decorMode !== 'own') o.decor = null;
   return o;
 }
 
@@ -164,7 +172,11 @@ function sanitizePage(pg, basePattern, warnings) {
 export function pageDesign(st, i) {
   const pg = st.pages && st.pages[i];
   if (!pg) return st;
-  return Object.assign({}, st, { pattern: pg.pattern, header: Object.assign({}, st.header, { on: st.header.on && pg.header }) });
+  const header = Object.assign({}, st.header, { on: st.header.on && pg.header });
+  if (pg.head === 'none') header.on = false;
+  else if (pg.head) { header.useLogo = pg.head !== 'text'; header.textWithLogo = pg.head === 'both'; }
+  const decor = pg.decorMode === 'none' ? null : pg.decorMode === 'own' && pg.decor ? pg.decor : st.decor;
+  return Object.assign({}, st, { pattern: pg.pattern, header, decor });
 }
 /* Reihenfolge aller Blätter eines Blocks als Liste von Baustein-Indizes */
 export function sheetList(st) {
@@ -688,6 +700,7 @@ async function pipe(u8, stream) { return new Uint8Array(await new Response(new B
 
 export async function encodeShare(design) {
   const d = clone(design); d.logo = null; d.decor = null;   // Bilder nicht in den Link, sie kommen über ref neu
+  (d.pages || []).forEach(p => { if (p.decorMode === 'own') p.decorMode = ''; p.decor = null; });
   const raw = new TextEncoder().encode(JSON.stringify(d));
   return b64url(await pipe(raw, new CompressionStream('deflate-raw')));
 }
