@@ -661,9 +661,9 @@ function stepDone(c) {
   });
   // Privatmodus: nur selbst drucken, kein Auftrag und kein Teilen (eigene Bilder bleiben privat)
   if (PRIVAT) {
-    c.querySelector('.primary-choice').remove(); $('share').remove();
+    c.querySelector('.primary-choice').remove();
     c.querySelector('h1').textContent = 'Fertig. Jetzt drucken.';
-    c.querySelector('.choice.slim').insertAdjacentHTML('beforeend', '<p class="fine privnote">Nur für den privaten Gebrauch. Eure Bilder bleiben in diesem Browser und werden nirgends hochgeladen.</p>');
+    c.querySelector('.choice.slim').insertAdjacentHTML('beforeend', '<p class="fine privnote">Nur für den privaten Gebrauch. Eure Bilder bleiben in diesem Browser. Ein geteilter Link enthält Stil, Name, Farben und Seiten, aber keine Bilder.</p>');
   }
   // Zurück geht über die Schrittleiste oben, so bleibt alles ohne Scrollen sichtbar
 }
@@ -717,13 +717,13 @@ async function restoreRef() {
 /* Teilen-Link: Design plus Bestellung (Papier, Anzahl), öffnet direkt bei Schritt 3 */
 async function shareLink() {
   const d = await encodeShare(state), o = `${order.paper}.${order.blocks}`;
-  // Kurzlink (ein Jahr gespeichert); klappt das nicht, der lange Link mit dem Design in der Adresse
+  // Kurzlink (ein Jahr gespeichert); klappt das nicht, der lange Link mit dem Design in der Adresse. Bilder sind nie dabei.
   try {
-    const r = await fetch('/api/kurz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d, o }) });
+    const r = await fetch('/api/kurz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d, o, m: PRIVAT ? 'p' : '' }) });
     const out = r.ok ? await r.json() : null;
     if (out && out.url) return out.url;
   } catch (e) { /* langer Link */ }
-  return `${location.origin}/s/${d}?o=${encodeURIComponent(o)}`;
+  return `${location.origin}/s/${d}?o=${encodeURIComponent(o)}${PRIVAT ? '&m=p' : ''}`;
 }
 async function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1));
@@ -744,14 +744,14 @@ async function fromHash() {
     return;
   }
   try {
-    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = 2; await restoreRef(); }
+    if (p.get('d')) { state = (await decodeShare(p.get('d'))).design; step = PRIVAT ? 0 : 2; if (!PRIVAT) await restoreRef(); }
     const o = /^([a-z0-9]{1,30})\.(\d{1,3})$/.exec(p.get('o') || '');
     if (o) {
       if (PAPERS[o[1]]) { order.paper = o[1]; sessionStorage.setItem('bloqo-paper', o[1]); }
       order.blocks = Math.max(1, Math.min(500, +o[2]));
     }
     if (p.get('logo')) { const r = await fetch('/api/image?url=' + encodeURIComponent(p.get('logo'))); if (r.ok) { state.logo = await normalizeLogo(await blobToDataUrl(await r.blob())); state.header.title = ''; } }
-    toast('Design aus dem Link geladen.');
+    toast(PRIVAT ? 'Design geladen. Jetzt eigene Bilder für Deckblatt und Seiten hochladen.' : 'Design aus dem Link geladen.');
   } catch (e) { toast('Der Link ließ sich nicht ganz laden.'); }
   render();
 }
