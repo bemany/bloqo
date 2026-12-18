@@ -13,7 +13,9 @@ export function normalizeLogo(dataUrl, hint) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const w = img.naturalWidth || (hint && hint.w) || 800, h = img.naturalHeight || (hint && hint.h) || 400;
+      let vb = null;
+      if (!img.naturalWidth && /^data:image\/svg\+xml/.test(dataUrl)) { try { const t = dataUrl.includes(';base64,') ? atob(dataUrl.split(',')[1]) : decodeURIComponent(dataUrl.split(',')[1]); const m = t.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i); if (m) vb = [+m[1], +m[2]]; } catch (e) {} }
+      const w = img.naturalWidth || (vb && vb[0]) || (hint && hint.w) || 800, h = img.naturalHeight || (vb && vb[1]) || (hint && hint.h) || 400;
       const scale = 1600 / Math.max(w, h);
       const s = Math.max(w, h) < 800 || scale < 1 ? scale : 1;
       const cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));

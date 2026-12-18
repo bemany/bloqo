@@ -114,7 +114,7 @@ function pageEditor() {
   return `<div class="pe" id="pe"><div class="pe-head"><b>${esc(pg.name || PATTERN_NAMES[pg.pattern.type])} · ${pg.count}×</b><button type="button" class="link" id="peclose">Fertig</button></div>
     <div class="row"><span>Kopf</span>${seg('pehead', [['', 'Wie Block'], ['logo', img], ['both', img + ' + Text'], ['text', 'Text'], ['none', 'Ohne']], pg.head || '')}</div>
     <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
-    ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
+    ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/*" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
     ${d && pg.decorMode === 'own' ? `<div class="row"><span>Lage</span>${seg('pepos', [['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']], d.pos)}</div>
     <label class="row"><span>Deckkraft</span><input type="range" id="peop" min="5" max="70" step="1" value="${Math.round(d.opacity * 100)}"><em id="peopv">${Math.round(d.opacity * 100)} %</em></label>` : ''}
   </div>`;
@@ -132,7 +132,7 @@ function wirePageEditor() {
     pg.decorMode = v; pageEditOwn = false; after();
   });
   const up = $('peup'); if (up) up.onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { const pic = await readPicture(f); pg.decor = { src: pic.src, w: pic.w, h: pic.h, opacity: pg.decor ? pg.decor.opacity : 0.2, pos: pg.decor ? pg.decor.pos : 'full' }; pg.decorMode = 'own'; pageEditOwn = false; after(); }
     catch (ex) { toast(ex.message); }
   };
@@ -348,7 +348,7 @@ function openGallery(anchor, onPick) {
   document.querySelectorAll('.galpop').forEach(o => o.remove());
   const pop = document.createElement('div'); pop.className = 'pop galpop';
   const draw = () => {
-    pop.innerHTML = `<p class="ptitle">Eure Galerie</p><div class="galgrid">${gallery.map(g => `<button type="button" data-id="${g.id}" title="${esc(g.name || '')}"><img src="${g.src}" alt=""></button>`).join('')}<label class="galadd" title="Bilder hinzufügen">+<input type="file" multiple accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label></div>${gallery.length ? '' : '<p class="pnote">Noch leer. Mit + mehrere Bilder auf einmal hinzufügen.</p>'}`;
+    pop.innerHTML = `<p class="ptitle">Eure Galerie</p><div class="galgrid">${gallery.map(g => `<button type="button" data-id="${g.id}" title="${esc(g.name || '')}"><img src="${g.src}" alt=""></button>`).join('')}<label class="galadd" title="Bilder hinzufügen">+<input type="file" multiple accept="image/*" hidden></label></div>${gallery.length ? '' : '<p class="pnote">Noch leer. Mit + mehrere Bilder auf einmal hinzufügen.</p>'}`;
     pop.querySelectorAll('.galgrid button').forEach(b => b.onclick = () => { const g = gallery.find(x => x.id === +b.dataset.id); pop.remove(); if (g) onPick(g); });
     pop.querySelector('input').onchange = async e => { const n = await galAdd([...e.target.files]); if (n) toast(`${n} Bild${n > 1 ? 'er' : ''} in der Galerie.`); draw(); };
   };
@@ -376,7 +376,7 @@ function wireCover() {
 function drawGalStrip() {
   const el = $('galstrip'); if (!el) return;
   el.innerHTML = gallery.slice(-7).reverse().map(g => `<span class="gi"><img src="${g.src}" alt="" title="${esc(g.name || '')}"><button type="button" data-id="${g.id}" aria-label="Löschen" title="Aus der Galerie löschen">×</button></span>`).join('')
-    + `<label class="galadd" title="Mehrere Bilder auf einmal hinzufügen">+ Bilder<input type="file" multiple accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${gallery.length > 7 ? `<em class="muted">+${gallery.length - 7}</em>` : ''}`;
+    + `<label class="galadd" title="Mehrere Bilder auf einmal hinzufügen">+ Bilder<input type="file" multiple accept="image/*" hidden></label>${gallery.length > 7 ? `<em class="muted">+${gallery.length - 7}</em>` : ''}`;
   el.querySelector('input').onchange = async e => { const n = await galAdd([...e.target.files]); if (n) toast(`${n} Bild${n > 1 ? 'er' : ''} in der Galerie. Jetzt bei Deckblatt oder Seiten „Aus Galerie“ wählen.`); drawGalStrip(); };
   el.querySelectorAll('.gi button').forEach(b => b.onclick = async () => { await galDel(+b.dataset.id); drawGalStrip(); });
 }
@@ -443,10 +443,10 @@ function stepMotiv(c) {
     <div class="card"><h3>Bilder</h3>
       <div class="row"><span>Galerie</span><div class="galstrip" id="galstrip"></div></div>
       <label class="row"><span>Idee</span><input type="text" id="pidea" maxlength="160" value="${esc(sessionStorage.getItem('bloqo-idee') || '')}" placeholder="z. B. Igel mit Hut zwischen Wildblumen"></label>
-      <div class="row"><span>Deckblatt</span><div class="pics"><button type="button" class="link" id="galcover">Aus Galerie</button><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span>Deckblatt</span><div class="pics"><button type="button" class="link" id="galcover">Aus Galerie</button><label class="link">${state.logo ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="upcover" accept="image/*" hidden></label>${state.logo ? `<img class="thumb" src="${state.logo.src}" alt=""><button type="button" class="link" id="nocover">Entfernen</button>` : ''}</div></div>
       <div class="row"><span></span>${aiButtons('cover')}</div>
       ${state.logo ? `<div class="row"><span>Im Kopf</span><div class="segs" id="pmode">${[['logo', 'Bild'], ['both', 'Bild + Name'], ['text', 'Name']].map(([v, l]) => `<button type="button" data-v="${v}" class="${headMode() === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
-      <div class="row"><span>Seiten</span><div class="pics"><button type="button" class="link" id="galdecor">Aus Galerie</button><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
+      <div class="row"><span>Seiten</span><div class="pics"><button type="button" class="link" id="galdecor">Aus Galerie</button><label class="link">${state.decor ? 'Anderes Motiv' : 'Motiv wählen'}<input type="file" id="updecor" accept="image/*" hidden></label>${state.decor ? `<img class="thumb" src="${state.decor.src}" alt=""><button type="button" class="link" id="nodecor">Entfernen</button>` : ''}</div></div>
       <div class="row"><span></span>${aiButtons('decor')}</div>
       ${state.decor ? `<div class="row"><span>Lage</span><div class="segs" id="dpos2">${[['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']].map(([v, l]) => `<button type="button" data-v="${v}" class="${state.decor.pos === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <label class="row"><span>Deckkraft</span><input type="range" id="dop" min="5" max="70" step="1" value="${Math.round(state.decor.opacity * 100)}"><em id="dopv">${Math.round(state.decor.opacity * 100)} %</em></label>` : ''}
@@ -465,8 +465,8 @@ function stepMotiv(c) {
   $('galdecor').onclick = e => { e.stopPropagation(); openGallery(e.target, g => { state.decor = { src: g.src, w: g.w, h: g.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); }); };
   $('pidea').oninput = e => { try { sessionStorage.setItem('bloqo-idee', e.target.value); } catch (x) {} };
   $('ptitle').oninput = e => { state.header.title = e.target.value; state.name = ('Notizbuch ' + e.target.value).trim().slice(0, 80); renderShow(); save(); };
-  $('upcover').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };
-  $('updecor').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await readPicture(f); state.decor = { src: p.src, w: p.w, h: p.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); } catch (ex) { toast(ex.message); } };
+  $('upcover').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const p = await readPicture(f); state.logo = { src: p.src, w: p.w, h: p.h }; state.header.useLogo = true; if (state.header.title) state.header.textWithLogo = true; render(); } catch (ex) { toast(ex.message); } };
+  $('updecor').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const p = await readPicture(f); state.decor = { src: p.src, w: p.w, h: p.h, opacity: state.decor ? state.decor.opacity : 0.25, pos: state.decor ? state.decor.pos : 'corner' }; render(); } catch (ex) { toast(ex.message); } };
   const nc = $('nocover'); if (nc) nc.onclick = () => { state.logo = null; render(); };
   const nd = $('nodecor'); if (nd) nd.onclick = () => { state.decor = null; render(); };
   const pm = $('pmode'); if (pm) pm.querySelectorAll('button').forEach(b => b.onclick = () => { const v = b.dataset.v; state.header.useLogo = v !== 'text'; state.header.textWithLogo = v === 'both'; render(); });
@@ -482,7 +482,7 @@ function stepLogo(c) {
   c.append(html(`<h1>Euer Logo auf dem Block</h1>
     <p class="lead">Website eintragen, wir holen Logo und Farben. Oder das Logo hochladen.</p>
     <form class="big-input" id="f-site"><input id="site" type="text" inputmode="url" autocomplete="url" placeholder="eure-website.de" value="${esc(brand ? brand.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '')}"><button class="primary" ${busy ? 'disabled' : ''}>${busy ? 'Moment …' : 'Logo holen'}</button></form>
-    <div class="alt"><label class="link">Logo hochladen<input type="file" id="upload" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${state.logo ? '<button class="link" id="nologo">Ohne Logo</button>' : ''}</div>
+    <div class="alt"><label class="link">Logo hochladen<input type="file" id="upload" accept="image/*" hidden></label>${state.logo ? '<button class="link" id="nologo">Ohne Logo</button>' : ''}</div>
     ${busy ? '<p class="status"><span class="spin"></span>Wir schauen uns eure Website an …</p>' : ''}
     ${err ? `<p class="warn">${esc(err)}</p>` : ''}`));
   $('f-site').onsubmit = async e => {
@@ -502,10 +502,11 @@ function stepLogo(c) {
     busy = false; render();
   };
   $('upload').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (f.size > 8e6) { toast('Das Logo ist zu groß (höchstens 8 MB).'); return; }
-    try { state.logo = await normalizeLogo(await blobToDataUrl(f)); state.header.title = ''; state.header.subtitle = ''; if (brand) brand.picked = null; if (state.ref) state.ref.logo = ''; render(); }
-    catch (ex) { toast('Das Bild konnte nicht gelesen werden.'); }
+    const f = e.target.files[0]; e.target.value = ''; // gleiche Datei erneut wählbar (Safari)
+    if (!f) return;
+    if (f.size > 15e6) { toast('Das Logo ist zu groß (höchstens 15 MB).'); return; }
+    try { state.logo = await normalizeLogo(await blobToDataUrl(f)); state.header.title = ''; state.header.subtitle = ''; if (brand) brand.picked = null; if (state.ref) state.ref.logo = ''; render(); toast('Logo übernommen.'); }
+    catch (ex) { toast(`„${f.name}“ ließ sich nicht lesen. Bitte als PNG, JPG oder SVG versuchen.`); }
   };
   const nl = $('nologo'); if (nl) nl.onclick = () => { state.logo = null; if (!state.header.title) state.header.title = brand ? brand.name : 'Firmenname'; render(); };
 
