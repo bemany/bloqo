@@ -78,8 +78,9 @@ async function punchPdf(st, measure, fmt) {
       });
       // Schnittmarken: kurze Striche genau auf den Schnittlinien, nur auf der Vorderseite
       if (s === 'front') {
-        pt.line(4, 148.5, 9, 148.5, '#9a9a9a', 0.15); pt.line(201, 148.5, 206, 148.5, '#9a9a9a', 0.15);
-        if (fmt === 'A6') { pt.line(105, 4, 105, 9, '#9a9a9a', 0.15); pt.line(105, 288, 105, 293, '#9a9a9a', 0.15); }
+        // bis an die Bogenkante; was im nicht bedruckbaren Rand liegt, lässt der Drucker weg
+        pt.line(0, 148.5, 12, 148.5, '#7a7a7a', 0.25); pt.line(198, 148.5, 210, 148.5, '#7a7a7a', 0.25);
+        if (fmt === 'A6') { pt.line(105, 0, 105, 12, '#7a7a7a', 0.25); pt.line(105, 285, 105, 297, '#7a7a7a', 0.25); }
       }
       doc.addPage({ w: 210, h: 297, ops: pt.ops });
     }
