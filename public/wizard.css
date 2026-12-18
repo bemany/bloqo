@@ -430,3 +430,7 @@ a{color:var(--ink2)}
 .galgrid img{max-width:100%; max-height:62px; object-fit:contain}
 .galgrid .galadd{font-size:24px; border-style:dashed}
 .row,.pe{position:relative}
+
+/* Datei-Felder unsichtbar, aber nicht display:none, damit jeder Browser den Dialog öffnet */
+input[type=file][hidden]{display:block !important; position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none}
+label:has(> input[type=file]){position:relative; cursor:pointer}

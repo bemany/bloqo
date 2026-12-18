@@ -223,6 +223,15 @@ function schemeRow(D) {
   D.appendChild(colorPicker('Text', () => state.header.color || '#1d232b', setTextCol, state.scheme === 'eigen'));
 }
 
+// Datei-Felder: Klick auf das umgebende Label öffnet den Dialog ausdrücklich (manche Browser ignorieren versteckte Felder)
+document.addEventListener('click', e => {
+  const lab = e.target.closest && e.target.closest('label');
+  if (!lab) return;
+  const inp = lab.querySelector('input[type=file]');
+  if (!inp || e.target === inp) return;
+  e.preventDefault();
+  try { if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (x) { inp.click(); }
+});
 // Klick daneben schließt offene Farbfelder
 document.addEventListener('click', () => document.querySelectorAll('.pop').forEach(o => { o.hidden = true; }));
 
