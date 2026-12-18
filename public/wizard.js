@@ -119,6 +119,9 @@ function pageEditor() {
     <div class="row"><span>Datum</span>${seg('pedate', [['', 'Wie Block'], ['right', 'Rechts'], ...(state.header.logoPos === 'center' ? [['center', 'Mitte']] : []), ['off', 'Aus']], pg.date || '')}</div>
     <div class="row"><span>Trennlinie</span>${seg('perule', [['', 'Wie Block'], ['on', 'An'], ['off', 'Aus']], pg.rule || '')}</div>
     ${SPACED.includes(pg.pattern.type) ? `<label class="row"><span>Abstand</span><input type="range" id="pesp" min="3" max="12" step="0.5" value="${pg.pattern.spacing}"><em id="pespv">${String(pg.pattern.spacing).replace('.', ',')} mm</em></label>` : ''}
+    ${pg.pattern.type === 'bujo-month' ? `<div class="row"><span>Höhe</span>${seg('pefit', [['', 'Nach Abstand'], ['1', 'Volle Höhe']], pg.pattern.fit ? '1' : '')}</div>` : ''}
+    ${pg.pattern.type.startsWith('cornell') ? (() => { const dt = pg.pattern.type === 'cornell-dots'; const F = [['lines', 'Linien'], ['dots', 'Punkte'], ['grid', 'Karo'], ['none', 'Leer']];
+      return `<div class="row"><span>Notizen</span>${seg('pctop', F, pg.pattern.top || (dt ? 'dots' : 'lines'))}</div><div class="row"><span>Zusammen­fassung</span>${seg('pcbot', F, pg.pattern.bottom || (dt ? 'dots' : 'none'))}</div>`; })() : ''}
     <div class="row"><span>Fußzeile</span>${seg('pefoot', [['', 'Wie Block'], ['off', 'Aus']], pg.footer || '')}</div>
     <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
     ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/*" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
@@ -135,6 +138,8 @@ function wirePageEditor() {
   $('pehead').querySelectorAll('button').forEach(b => b.onclick = () => { pg.head = b.dataset.v; after(); renderPager(); });
   $('pedate').querySelectorAll('button').forEach(b => b.onclick = () => { pg.date = b.dataset.v; after(); renderPager(); });
   $('pefoot').querySelectorAll('button').forEach(b => b.onclick = () => { pg.footer = b.dataset.v; after(); renderPager(); });
+  const pf = $('pefit'); if (pf) pf.querySelectorAll('button').forEach(b => b.onclick = () => { pg.pattern.fit = b.dataset.v === '1'; after(); renderPager(); });
+  ['pctop', 'pcbot'].forEach(id => { const el = $(id); if (el) el.querySelectorAll('button').forEach(b => b.onclick = () => { pg.pattern[id === 'pctop' ? 'top' : 'bottom'] = b.dataset.v; after(); renderPager(); }); });
   $('perule').querySelectorAll('button').forEach(b => b.onclick = () => { pg.rule = b.dataset.v; after(); renderPager(); });
   const sp = $('pesp'); if (sp) sp.oninput = e => { pg.pattern.spacing = +e.target.value; $('pespv').textContent = String(e.target.value).replace('.', ',') + ' mm'; $('mock').innerHTML = mockup(state, viewIdx); save(); };
   $('petitle').oninput = e => { pg.title = e.target.value.slice(0, 120); $('mock').innerHTML = mockup(state, viewIdx); save(); };

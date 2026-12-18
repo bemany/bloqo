@@ -501,6 +501,9 @@ const SEC = {};
     title: 'Lineatur', fields: [
       { k: 'pattern.type', l: 'Muster', type: 'select', full: true, opts: [['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do mit Kästchen'], ['cornell', 'Cornell'], ['cornell-dots', 'Cornell mit Punktraster'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'], ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Bullet Journal: Habit-Tracker'], ['bujo-future', 'Bullet Journal: Future Log'], ['blank', 'Blanko']] },
       { k: 'pattern.spacing', l: 'Abstand', type: 'range', min: 3, max: 12, step: 0.5, unit: 'mm', full: true, show: s => s.pattern.type !== 'blank' },
+      { k: 'pattern.fit', l: 'Tage über die volle Höhe verteilen', type: 'check', full: true, show: s => s.pattern.type === 'bujo-month' },
+      { k: 'pattern.top', l: 'Cornell: Notizbereich', type: 'select', opts: [['lines', 'Linien'], ['dots', 'Punkte'], ['grid', 'Karo'], ['none', 'Leer']], show: s => s.pattern.type.startsWith('cornell') },
+      { k: 'pattern.bottom', l: 'Cornell: Zusammenfassung', type: 'select', opts: [['lines', 'Linien'], ['dots', 'Punkte'], ['grid', 'Karo'], ['none', 'Leer']], show: s => s.pattern.type.startsWith('cornell') },
       { k: 'pattern.color', l: 'Linienfarbe', type: 'color', show: s => s.pattern.type !== 'blank' },
       { k: 'pattern.weight', l: 'Linienstärke (mm)', type: 'number', step: 0.05, show: s => !['blank', 'dots'].includes(s.pattern.type) },
       { k: 'pattern.dot', l: 'Punktgröße (mm)', type: 'number', step: 0.1, show: s => s.pattern.type === 'dots' || /^bujo-(daily|week|month|future)$/.test(s.pattern.type) },

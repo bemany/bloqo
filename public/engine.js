@@ -161,6 +161,10 @@ function sanitizePage(pg, basePattern, warnings) {
   for (const [k, [lo, hi]] of Object.entries(PAT_NUMS)) { const v = Number(pat[k]); o.pattern[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DEFAULTS.pattern[k]; }
   for (const k of ['color', 'marginColor']) o.pattern[k] = /^#[0-9a-fA-F]{6}$/.test(String(pat[k])) ? String(pat[k]).toLowerCase() : DEFAULTS.pattern[k];
   o.pattern.marginLine = !!pat.marginLine;
+  const FILLS = ['lines', 'dots', 'grid', 'none'];
+  if (FILLS.includes(pat.top)) o.pattern.top = pat.top;
+  if (FILLS.includes(pat.bottom)) o.pattern.bottom = pat.bottom;
+  if (pat.fit) o.pattern.fit = true;
   // eigene Einstellungen je Seitenart: Kopf und Hintergrund (leer = wie der Block)
   o.head = ['logo', 'both', 'text', 'none'].includes(pg.head) ? pg.head : '';
   o.decor = cleanDecor(pg.decor);
@@ -411,6 +415,16 @@ export function buildScene(st, s, bleed, measure) {
     return ys;
   };
   const dotR = Math.max(0.1, (+p.dot || 0.5) / 2);
+  const fillArea = (kind, bx, by, bw, bh) => {
+    if (bw <= 0 || bh <= 0 || kind === 'none') return;
+    if (kind === 'dots') return dotsIn(bx, by, bw, bh);
+    if (kind === 'grid') {
+      for (let x = bx; x <= bx + bw + 0.01; x += sp) out.push({ t: 'line', x1: x, y1: by, x2: x, y2: by + bh, c: lc, w: lw });
+      for (let y = by; y <= by + bh + 0.01; y += sp) out.push({ t: 'line', x1: bx, y1: y, x2: bx + bw, y2: y, c: lc, w: lw });
+      return;
+    }
+    hLines(bx, bx + bw, by, by + bh);
+  };
   const dotsIn = (bx, by, bw, bh) => {
     if (bw <= 0 || bh <= 0) return;
     const nx = Math.floor(bw / sp), ny = Math.floor(bh / sp);
@@ -454,8 +468,11 @@ export function buildScene(st, s, bleed, measure) {
       const sumH = Math.max(ah * 0.2, sp * 3);
       const cueX = edge === 'right' ? x1 - cw * 0.28 : x0 + cw * 0.28;
       const ySum = bottom - sumH;
-      if (p.type === 'cornell-dots') { dotsIn(x0, top, cw, ySum - top - 2); dotsIn(x0, ySum + 6, cw, bottom - ySum - 6); }
-      else hLines(x0, x1, top, ySum);
+      // Bereiche frei füllbar: oben Notizen und Stichworte, unten Zusammenfassung
+      const dotsType = p.type === 'cornell-dots';
+      const fTop = p.top || (dotsType ? 'dots' : 'lines'), fBot = p.bottom || (dotsType ? 'dots' : 'none');
+      if (fTop === 'dots' || fTop === 'grid') fillArea(fTop, x0, top, cw, ySum - top - 2); else fillArea(fTop, x0, top, cw, ySum - top);
+      fillArea(fBot, x0, ySum + 6, cw, bottom - ySum - 6);
       out.push({ t: 'line', x1: cueX, y1: top, x2: cueX, y2: ySum, c: st.accent, w: 0.3 });
       out.push({ t: 'line', x1: x0, y1: ySum, x2: x1, y2: ySum, c: st.accent, w: 0.3 });
       out.push({ t: 'text', s: 'Zusammenfassung', x: x0, y: ySum + 4, size: 6.5, font: 'sans', c: st.accent });
@@ -513,7 +530,7 @@ export function buildScene(st, s, bleed, measure) {
       break;
     }
     case 'bujo-month': {
-      const rowH = Math.min(sp, (ah - 1) / 31);
+      const rowH = p.fit ? (ah - 1) / 31 : Math.min(sp, (ah - 1) / 31);
       const fs = Math.min(7, rowH * 0.62 / MM);
       const listW = Math.min(cw * 0.45, 60);
       const numW = 6, wdW = 6;
