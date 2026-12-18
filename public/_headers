@@ -12,3 +12,33 @@
 
 /privat/*
   X-Robots-Tag: noindex, nofollow
+
+# Code und Styles immer neu prüfen (ETag), damit Updates sofort ankommen
+/wizard.js
+  Cache-Control: public, max-age=0, must-revalidate
+/engine.js
+  Cache-Control: public, max-age=0, must-revalidate
+/brandkit.js
+  Cache-Control: public, max-age=0, must-revalidate
+/fontkit.js
+  Cache-Control: public, max-age=0, must-revalidate
+/exporter.js
+  Cache-Control: public, max-age=0, must-revalidate
+/pdf.js
+  Cache-Control: public, max-age=0, must-revalidate
+/pricing.js
+  Cache-Control: public, max-age=0, must-revalidate
+/zoom.js
+  Cache-Control: public, max-age=0, must-revalidate
+/landing.js
+  Cache-Control: public, max-age=0, must-revalidate
+/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+/wizard.css
+  Cache-Control: public, max-age=0, must-revalidate
+/zoom.css
+  Cache-Control: public, max-age=0, must-revalidate
+/landing.css
+  Cache-Control: public, max-age=0, must-revalidate
+/app.css
+  Cache-Control: public, max-age=0, must-revalidate
