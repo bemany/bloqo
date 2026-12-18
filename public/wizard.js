@@ -103,10 +103,12 @@ function renderShow() {
 }
 /* Seite einzeln anpassen: Kopf und Hintergrund je Seitenart, sonst wie der Block */
 let pageEditOpen = false;
+// Seitenarten mit einstellbarem Linien- bzw. Zeilenabstand
+const SPACED = ['lined', 'grid', 'dots', 'todo', 'meeting', 'cornell', 'cornell-dots', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future'];
 function pageEditor() {
   const pg = state.pages[viewIdx];
   if (!pg || pg.pattern.type === 'cover') return '';
-  const custom = pg.head || pg.decorMode || pg.date || pg.footer || pg.title;
+  const custom = pg.head || pg.decorMode || pg.date || pg.footer || pg.title || pg.rule;
   if (!pageEditOpen) return `<button type="button" class="link pe-open" id="peopen">${custom ? 'Diese Seite: eigene Einstellungen ändern' : 'Diese Seite anpassen'}</button>`;
   const img = PRIVAT ? 'Bild' : 'Logo';
   const seg = (id, opts, cur) => `<div class="segs" id="${id}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -115,6 +117,8 @@ function pageEditor() {
     <div class="row"><span>Kopf</span>${seg('pehead', [['', 'Wie Block'], ['logo', img], ['both', img + ' + Text'], ['text', 'Text'], ['none', 'Ohne']], pg.head || '')}</div>
     <label class="row"><span>Titel</span><input type="text" id="petitle" maxlength="120" placeholder="Wie Block" value="${esc(pg.title || '')}"></label>
     <div class="row"><span>Datum</span>${seg('pedate', [['', 'Wie Block'], ['right', 'Rechts'], ...(state.header.logoPos === 'center' ? [['center', 'Mitte']] : []), ['off', 'Aus']], pg.date || '')}</div>
+    <div class="row"><span>Trennlinie</span>${seg('perule', [['', 'Wie Block'], ['on', 'An'], ['off', 'Aus']], pg.rule || '')}</div>
+    ${SPACED.includes(pg.pattern.type) ? `<label class="row"><span>Abstand</span><input type="range" id="pesp" min="3" max="12" step="0.5" value="${pg.pattern.spacing}"><em id="pespv">${String(pg.pattern.spacing).replace('.', ',')} mm</em></label>` : ''}
     <div class="row"><span>Fußzeile</span>${seg('pefoot', [['', 'Wie Block'], ['off', 'Aus']], pg.footer || '')}</div>
     <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
     ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/*" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
@@ -131,6 +135,8 @@ function wirePageEditor() {
   $('pehead').querySelectorAll('button').forEach(b => b.onclick = () => { pg.head = b.dataset.v; after(); renderPager(); });
   $('pedate').querySelectorAll('button').forEach(b => b.onclick = () => { pg.date = b.dataset.v; after(); renderPager(); });
   $('pefoot').querySelectorAll('button').forEach(b => b.onclick = () => { pg.footer = b.dataset.v; after(); renderPager(); });
+  $('perule').querySelectorAll('button').forEach(b => b.onclick = () => { pg.rule = b.dataset.v; after(); renderPager(); });
+  const sp = $('pesp'); if (sp) sp.oninput = e => { pg.pattern.spacing = +e.target.value; $('pespv').textContent = String(e.target.value).replace('.', ',') + ' mm'; $('mock').innerHTML = mockup(state, viewIdx); save(); };
   $('petitle').oninput = e => { pg.title = e.target.value.slice(0, 120); $('mock').innerHTML = mockup(state, viewIdx); save(); };
   $('pedec').querySelectorAll('button').forEach(b => b.onclick = () => {
     const v = b.dataset.v;

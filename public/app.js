@@ -500,7 +500,7 @@ const SEC = {};
   {
     title: 'Lineatur', fields: [
       { k: 'pattern.type', l: 'Muster', type: 'select', full: true, opts: [['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do mit Kästchen'], ['cornell', 'Cornell'], ['cornell-dots', 'Cornell mit Punktraster'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'], ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Bullet Journal: Habit-Tracker'], ['bujo-future', 'Bullet Journal: Future Log'], ['blank', 'Blanko']] },
-      { k: 'pattern.spacing', l: 'Abstand (mm)', type: 'number', step: 0.5, show: s => s.pattern.type !== 'blank' },
+      { k: 'pattern.spacing', l: 'Abstand', type: 'range', min: 3, max: 12, step: 0.5, unit: 'mm', full: true, show: s => s.pattern.type !== 'blank' },
       { k: 'pattern.color', l: 'Linienfarbe', type: 'color', show: s => s.pattern.type !== 'blank' },
       { k: 'pattern.weight', l: 'Linienstärke (mm)', type: 'number', step: 0.05, show: s => !['blank', 'dots'].includes(s.pattern.type) },
       { k: 'pattern.dot', l: 'Punktgröße (mm)', type: 'number', step: 0.1, show: s => s.pattern.type === 'dots' || /^bujo-(daily|week|month|future)$/.test(s.pattern.type) },
@@ -715,7 +715,7 @@ function pagesBox() {
       <input type="number" class="pg-count" min="1" max="500" step="1" inputmode="numeric" aria-label="Anzahl Blatt">
       <div class="pg-act"><button type="button" data-a="up" title="Nach oben">↑</button><button type="button" data-a="down" title="Nach unten">↓</button><button type="button" data-a="del" title="Entfernen">×</button></div>`;
     li.querySelector('.pg-name').textContent = label;
-    const own = [pg.head && 'Kopf', pg.title && 'Titel', pg.date && 'Datum', pg.footer && 'Fuß', pg.decorMode && 'Grafik'].filter(Boolean);
+    const own = [pg.head && 'Kopf', pg.title && 'Titel', pg.date && 'Datum', pg.footer && 'Fuß', pg.rule && 'Trennlinie', pg.decorMode && 'Grafik'].filter(Boolean);
     li.querySelector('.pg-meta').textContent = pg.pattern.type === 'cover' ? 'Titelseite' : (pg.header ? 'mit Kopf' : 'ohne Kopf') + (own.length ? ' · eigen: ' + own.join(', ') : '');
     const cnt = li.querySelector('.pg-count'); cnt.value = pg.count;
     cnt.addEventListener('input', () => { const v = Math.round(+cnt.value); if (v >= 1) { pg.count = Math.min(500, v); update(); const t = document.querySelector('.pages-total'); if (t) t.textContent = totalText(); } });
@@ -747,6 +747,7 @@ function pagesBox() {
       ${sel('head', 'Kopf', [['', 'Wie Block'], ['logo', 'Logo'], ['both', 'Logo und Text'], ['text', 'Nur Text'], ['none', 'Ohne Kopf']], headVal)}
       <label class="f"><span>Eigener Titel im Kopf</span><input type="text" data-k="title" maxlength="120" placeholder="Wie Block" value="${(pg0.title || '').replace(/"/g, '&quot;')}"></label>
       ${sel('date', 'Datum', [['', 'Wie Block'], ['right', 'Rechts'], ['center', 'Mitte (bei mittigem Kopf)'], ['off', 'Aus']], pg0.date || '')}
+      ${sel('rule', 'Trennlinie unter dem Kopf', [['', 'Wie Block'], ['on', 'An'], ['off', 'Aus']], pg0.rule || '')}
       ${sel('footer', 'Fußzeile', [['', 'Wie Block'], ['off', 'Aus']], pg0.footer || '')}
       ${sel('decorMode', 'Hintergrundgrafik', [['', 'Wie Block'], ['none', 'Keine']].concat(pg0.decorMode === 'own' ? [['own', 'Eigene (aus dem Assistenten)']] : []), pg0.decorMode || '')}`;
     box.querySelectorAll('select').forEach(el => el.onchange = () => {

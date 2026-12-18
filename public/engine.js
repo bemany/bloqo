@@ -167,6 +167,7 @@ function sanitizePage(pg, basePattern, warnings) {
   o.decorMode = pg.decorMode === 'none' ? 'none' : pg.decorMode === 'own' && o.decor ? 'own' : '';
   o.date = ['right', 'center', 'off'].includes(pg.date) ? pg.date : '';
   o.footer = pg.footer === 'off' ? 'off' : '';
+  o.rule = ['on', 'off'].includes(pg.rule) ? pg.rule : '';
   o.title = typeof pg.title === 'string' ? pg.title.replace(/[\u0000-\u001f]/g, ' ').slice(0, 120) : '';
   if (o.decorMode !== 'own') o.decor = null;
   return o;
@@ -182,6 +183,7 @@ export function pageDesign(st, i) {
   if (pg.date === 'off') header.datePos = 'none';
   else if (pg.date) { header.datePos = pg.date; if (!header.dateLabel) header.dateLabel = 'Datum'; }
   if (pg.title) header.title = pg.title;
+  if (pg.rule) header.rule = pg.rule === 'on';
   const decor = pg.decorMode === 'none' ? null : pg.decorMode === 'own' && pg.decor ? pg.decor : st.decor;
   const footer = pg.footer === 'off' ? Object.assign({}, st.footer, { text: '' }) : st.footer;
   return Object.assign({}, st, { pattern: pg.pattern, header, decor, footer });
