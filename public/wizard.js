@@ -106,13 +106,16 @@ let pageEditOpen = false;
 function pageEditor() {
   const pg = state.pages[viewIdx];
   if (!pg || pg.pattern.type === 'cover') return '';
-  const custom = pg.head || pg.decorMode;
+  const custom = pg.head || pg.decorMode || pg.date || pg.footer || pg.title;
   if (!pageEditOpen) return `<button type="button" class="link pe-open" id="peopen">${custom ? 'Diese Seite: eigene Einstellungen ändern' : 'Diese Seite anpassen'}</button>`;
   const img = PRIVAT ? 'Bild' : 'Logo';
   const seg = (id, opts, cur) => `<div class="segs" id="${id}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const d = pg.decor;
   return `<div class="pe" id="pe"><div class="pe-head"><b>${esc(pg.name || PATTERN_NAMES[pg.pattern.type])} · ${pg.count}×</b><button type="button" class="link" id="peclose">Fertig</button></div>
     <div class="row"><span>Kopf</span>${seg('pehead', [['', 'Wie Block'], ['logo', img], ['both', img + ' + Text'], ['text', 'Text'], ['none', 'Ohne']], pg.head || '')}</div>
+    <label class="row"><span>Titel</span><input type="text" id="petitle" maxlength="120" placeholder="Wie Block" value="${esc(pg.title || '')}"></label>
+    <div class="row"><span>Datum</span>${seg('pedate', [['', 'Wie Block'], ['right', 'Rechts'], ...(state.header.logoPos === 'center' ? [['center', 'Mitte']] : []), ['off', 'Aus']], pg.date || '')}</div>
+    <div class="row"><span>Fußzeile</span>${seg('pefoot', [['', 'Wie Block'], ['off', 'Aus']], pg.footer || '')}</div>
     <div class="row"><span>Hintergrund</span>${seg('pedec', [['', 'Wie Block'], ['none', 'Keiner'], ['own', 'Eigenes']], pg.decorMode || '')}</div>
     ${pg.decorMode === 'own' || pageEditOwn ? `<div class="row"><span></span><div class="pics"><button type="button" class="link" id="pegal">Aus Galerie</button><label class="link">${d ? 'Anderes Bild' : 'Bild wählen'}<input type="file" id="peup" accept="image/*" hidden></label>${d ? `<img class="thumb" src="${d.src}" alt="">` : '<em class="muted">Noch kein Bild</em>'}</div></div>` : ''}
     ${d && pg.decorMode === 'own' ? `<div class="row"><span>Lage</span>${seg('pepos', [['top', 'Oben'], ['bottom', 'Unten'], ['corner', 'Ecke'], ['full', 'Ganze Seite']], d.pos)}</div>
@@ -125,7 +128,10 @@ function wirePageEditor() {
   const pg = state.pages[viewIdx]; if (!pg || !$('pe')) return;
   $('peclose').onclick = () => { pageEditOpen = false; pageEditOwn = false; renderPager(); };
   const after = () => { renderShow(); save(); };
-  $('pehead').querySelectorAll('button').forEach(b => b.onclick = () => { pg.head = b.dataset.v; after(); });
+  $('pehead').querySelectorAll('button').forEach(b => b.onclick = () => { pg.head = b.dataset.v; after(); renderPager(); });
+  $('pedate').querySelectorAll('button').forEach(b => b.onclick = () => { pg.date = b.dataset.v; after(); renderPager(); });
+  $('pefoot').querySelectorAll('button').forEach(b => b.onclick = () => { pg.footer = b.dataset.v; after(); renderPager(); });
+  $('petitle').oninput = e => { pg.title = e.target.value.slice(0, 120); $('mock').innerHTML = mockup(state, viewIdx); save(); };
   $('pedec').querySelectorAll('button').forEach(b => b.onclick = () => {
     const v = b.dataset.v;
     if (v === 'own' && !pg.decor) { pageEditOwn = true; renderPager(); return; }
@@ -607,7 +613,7 @@ function dateRow(el) {
 
 /* Schritt 2: Block. Reiter Kollektionen (bewährte Zusammenstellungen) oder Einzelne Seiten (Mehrfachauswahl) */
 let galTab = 'kollektionen';
-const PAGE_TYPES = ['lined', 'grid', 'dots', 'todo', 'meeting', 'cornell', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'blank'];
+const PAGE_TYPES = ['lined', 'grid', 'dots', 'todo', 'meeting', 'cornell', 'cornell-dots', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'blank'];
 const FIXED_COUNT = { 'bujo-month': 12, 'bujo-week': 52, 'bujo-future': 2, 'bujo-habits': 12 };
 const contentTypes = d => [...new Set(d.pages.filter(p => p.pattern.type !== 'cover').map(p => p.pattern.type))];
 /* Block aus gewählten Seitenarten bauen und auf den Umfang verteilen */

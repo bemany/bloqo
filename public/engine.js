@@ -59,7 +59,7 @@ export const ENUMS = {
   'holes.wire': ['3:1', '2:1'],
   orientation: ['portrait', 'landscape'],
   binding: ['left', 'top'],
-  'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
+  'pattern.type': ['lined', 'grid', 'dots', 'todo', 'cornell', 'cornell-dots', 'meeting', 'bujo-daily', 'bujo-week', 'bujo-month', 'bujo-habits', 'bujo-future', 'cover', 'blank'],
   'header.font': ['sans', 'serif', 'mono', 'brand'],
   'header.align': ['left', 'center', 'right'],
   'header.logoPos': ['left', 'center', 'right'],
@@ -165,6 +165,9 @@ function sanitizePage(pg, basePattern, warnings) {
   o.head = ['logo', 'both', 'text', 'none'].includes(pg.head) ? pg.head : '';
   o.decor = cleanDecor(pg.decor);
   o.decorMode = pg.decorMode === 'none' ? 'none' : pg.decorMode === 'own' && o.decor ? 'own' : '';
+  o.date = ['right', 'center', 'off'].includes(pg.date) ? pg.date : '';
+  o.footer = pg.footer === 'off' ? 'off' : '';
+  o.title = typeof pg.title === 'string' ? pg.title.replace(/[\u0000-\u001f]/g, ' ').slice(0, 120) : '';
   if (o.decorMode !== 'own') o.decor = null;
   return o;
 }
@@ -176,8 +179,12 @@ export function pageDesign(st, i) {
   const header = Object.assign({}, st.header, { on: st.header.on && pg.header });
   if (pg.head === 'none') header.on = false;
   else if (pg.head) { header.useLogo = pg.head !== 'text'; header.textWithLogo = pg.head === 'both'; }
+  if (pg.date === 'off') header.datePos = 'none';
+  else if (pg.date) { header.datePos = pg.date; if (!header.dateLabel) header.dateLabel = 'Datum'; }
+  if (pg.title) header.title = pg.title;
   const decor = pg.decorMode === 'none' ? null : pg.decorMode === 'own' && pg.decor ? pg.decor : st.decor;
-  return Object.assign({}, st, { pattern: pg.pattern, header, decor });
+  const footer = pg.footer === 'off' ? Object.assign({}, st.footer, { text: '' }) : st.footer;
+  return Object.assign({}, st, { pattern: pg.pattern, header, decor, footer });
 }
 /* Reihenfolge aller Blätter eines Blocks als Liste von Baustein-Indizes */
 export function sheetList(st) {
@@ -185,7 +192,7 @@ export function sheetList(st) {
   (st.pages || []).forEach((pg, i) => { for (let k = 0; k < pg.count; k++) out.push(i); });
   return out;
 }
-export const PATTERN_NAMES = { lined: 'Liniert', grid: 'Kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', meeting: 'Besprechung', 'bujo-daily': 'Bullet Journal: Tag', 'bujo-week': 'Bullet Journal: Woche', 'bujo-month': 'Bullet Journal: Monat', 'bujo-habits': 'Habit-Tracker', 'bujo-future': 'Future Log', cover: 'Deckblatt', blank: 'Blanko' };
+export const PATTERN_NAMES = { lined: 'Liniert', grid: 'Kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', 'cornell-dots': 'Cornell mit Punktraster', meeting: 'Besprechung', 'bujo-daily': 'Bullet Journal: Tag', 'bujo-week': 'Bullet Journal: Woche', 'bujo-month': 'Bullet Journal: Monat', 'bujo-habits': 'Habit-Tracker', 'bujo-future': 'Future Log', cover: 'Deckblatt', blank: 'Blanko' };
 
 /* ---------- Geometrie ---------- */
 export function pageSize(st) {
@@ -440,11 +447,13 @@ export function buildScene(st, s, bleed, measure) {
       });
       break;
     }
-    case 'cornell': {
+    case 'cornell':
+    case 'cornell-dots': {
       const sumH = Math.max(ah * 0.2, sp * 3);
       const cueX = edge === 'right' ? x1 - cw * 0.28 : x0 + cw * 0.28;
       const ySum = bottom - sumH;
-      hLines(x0, x1, top, ySum);
+      if (p.type === 'cornell-dots') { dotsIn(x0, top, cw, ySum - top - 2); dotsIn(x0, ySum + 6, cw, bottom - ySum - 6); }
+      else hLines(x0, x1, top, ySum);
       out.push({ t: 'line', x1: cueX, y1: top, x2: cueX, y2: ySum, c: st.accent, w: 0.3 });
       out.push({ t: 'line', x1: x0, y1: ySum, x2: x1, y2: ySum, c: st.accent, w: 0.3 });
       out.push({ t: 'text', s: 'Zusammenfassung', x: x0, y: ySum + 4, size: 6.5, font: 'sans', c: st.accent });
@@ -723,6 +732,7 @@ const PAT = {
   todo: { type: 'todo', spacing: 8, color: '#b9c2cc', weight: 0.2 },
   meeting: { type: 'meeting', spacing: 7, color: '#b9c2cc', weight: 0.2 },
   cornell: { type: 'cornell', spacing: 7, color: '#b9c2cc', weight: 0.2 },
+  'cornell-dots': { type: 'cornell-dots', spacing: 5, color: '#9aa4ae', dot: 0.5 },
   cover: { type: 'cover' },
   'bujo-daily': { type: 'bujo-daily', spacing: 5, color: '#9aa4ae', dot: 0.5 },
   'bujo-week': { type: 'bujo-week', spacing: 5, color: '#9aa4ae', dot: 0.5 },

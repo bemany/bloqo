@@ -190,3 +190,9 @@ aside{grid-area:panel; background:var(--panel); border-right:1px solid var(--lin
 .logo-grid button.on{border-color:var(--acc); box-shadow:0 0 0 2px rgba(31,58,95,.18)}
 .logo-grid button.darkbg{background:#1d232b}
 @media (max-width:420px){ .recipes{grid-template-columns:1fr 1fr} }
+
+/* Einstellungen je Baustein */
+.pg-opts{display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin-top:12px; padding:12px 14px; background:#f4f6f8; border-radius:10px}
+.pg-opts .pg-opts-h{grid-column:1/-1; margin:0; font-weight:600; font-size:.9rem}
+.pg-opts .f{display:flex; flex-direction:column; gap:4px; font-size:.85rem}
+.pg-opts select,.pg-opts input{font:inherit; padding:6px 8px; border:1px solid #d6dbe1; border-radius:8px; background:#fff}

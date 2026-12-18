@@ -499,7 +499,7 @@ const SEC = {};
   { title: 'Vorlage', fields: [{ k: '_preset', l: 'Stil übernehmen', type: 'preset', full: true }] },
   {
     title: 'Lineatur', fields: [
-      { k: 'pattern.type', l: 'Muster', type: 'select', full: true, opts: [['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do mit Kästchen'], ['cornell', 'Cornell'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'], ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Bullet Journal: Habit-Tracker'], ['bujo-future', 'Bullet Journal: Future Log'], ['blank', 'Blanko']] },
+      { k: 'pattern.type', l: 'Muster', type: 'select', full: true, opts: [['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do mit Kästchen'], ['cornell', 'Cornell'], ['cornell-dots', 'Cornell mit Punktraster'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'], ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Bullet Journal: Habit-Tracker'], ['bujo-future', 'Bullet Journal: Future Log'], ['blank', 'Blanko']] },
       { k: 'pattern.spacing', l: 'Abstand (mm)', type: 'number', step: 0.5, show: s => s.pattern.type !== 'blank' },
       { k: 'pattern.color', l: 'Linienfarbe', type: 'color', show: s => s.pattern.type !== 'blank' },
       { k: 'pattern.weight', l: 'Linienstärke (mm)', type: 'number', step: 0.05, show: s => !['blank', 'dots'].includes(s.pattern.type) },
@@ -692,7 +692,7 @@ function goStep(i) {
 /* Baukasten: Bausteine des Blocks */
 const ADDABLE = [
   ['cover', 'Deckblatt (Logo und Titel, Karton)'], ['lined', 'Liniert'], ['grid', 'Kariert'], ['dots', 'Punktraster'], ['todo', 'To-do'],
-  ['cornell', 'Cornell'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'],
+  ['cornell', 'Cornell'], ['cornell-dots', 'Cornell mit Punktraster'], ['meeting', 'Besprechung'], ['bujo-daily', 'Bullet Journal: Tag'], ['bujo-week', 'Bullet Journal: Woche'],
   ['bujo-month', 'Bullet Journal: Monat'], ['bujo-habits', 'Habit-Tracker'], ['bujo-future', 'Future Log'], ['blank', 'Blanko']
 ];
 const PRESET_FOR = { lined: 'Klassisch liniert', grid: 'Kariert', dots: 'Punktraster', todo: 'To-do', cornell: 'Cornell', meeting: 'Meeting', 'bujo-daily': 'Bullet Journal: Tag', 'bujo-week': 'Bullet Journal: Woche', 'bujo-month': 'Bullet Journal: Monat', 'bujo-habits': 'Bullet Journal: Habit-Tracker', 'bujo-future': 'Bullet Journal: Future Log' };
@@ -715,7 +715,8 @@ function pagesBox() {
       <input type="number" class="pg-count" min="1" max="500" step="1" inputmode="numeric" aria-label="Anzahl Blatt">
       <div class="pg-act"><button type="button" data-a="up" title="Nach oben">↑</button><button type="button" data-a="down" title="Nach unten">↓</button><button type="button" data-a="del" title="Entfernen">×</button></div>`;
     li.querySelector('.pg-name').textContent = label;
-    li.querySelector('.pg-meta').textContent = pg.pattern.type === 'cover' ? 'Titelseite' : (pg.header ? 'mit Kopf' : 'ohne Kopf');
+    const own = [pg.head && 'Kopf', pg.title && 'Titel', pg.date && 'Datum', pg.footer && 'Fuß', pg.decorMode && 'Grafik'].filter(Boolean);
+    li.querySelector('.pg-meta').textContent = pg.pattern.type === 'cover' ? 'Titelseite' : (pg.header ? 'mit Kopf' : 'ohne Kopf') + (own.length ? ' · eigen: ' + own.join(', ') : '');
     const cnt = li.querySelector('.pg-count'); cnt.value = pg.count;
     cnt.addEventListener('input', () => { const v = Math.round(+cnt.value); if (v >= 1) { pg.count = Math.min(500, v); update(); const t = document.querySelector('.pages-total'); if (t) t.textContent = totalText(); } });
     li.querySelector('.pg-sel').onclick = () => { sel = i; side = 'front'; syncSideButtons(); buildPanel(); update(); };
@@ -736,11 +737,28 @@ function pagesBox() {
   sel2.innerHTML = '<option value="">Vorlage wählen …</option>' + ADDABLE.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
   sel2.onchange = () => { if (sel2.value) addPage(sel2.value); };
   add.appendChild(sel2); w.appendChild(add);
-  const opt = document.createElement('label'); opt.className = 'f cb full';
-  opt.innerHTML = '<input type="checkbox"><span>Kopfzeile auf diesem Baustein</span>';
-  const cb = opt.querySelector('input'); cb.checked = curPage().header; cb.disabled = curPage().pattern.type === 'cover';
-  cb.onchange = () => { curPage().header = cb.checked; buildPanel(); update(); };
-  w.appendChild(opt);
+  // Einstellungen nur für diesen Baustein (leer = wie der ganze Block)
+  const pg0 = curPage();
+  if (pg0.pattern.type !== 'cover') {
+    const box = document.createElement('div'); box.className = 'pg-opts full';
+    const headVal = !pg0.header ? 'none' : (pg0.head || '');
+    const sel = (key, label, opts, cur) => `<label class="f"><span>${label}</span><select data-k="${key}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    box.innerHTML = `<p class="pg-opts-h">Nur für diesen Baustein</p>
+      ${sel('head', 'Kopf', [['', 'Wie Block'], ['logo', 'Logo'], ['both', 'Logo und Text'], ['text', 'Nur Text'], ['none', 'Ohne Kopf']], headVal)}
+      <label class="f"><span>Eigener Titel im Kopf</span><input type="text" data-k="title" maxlength="120" placeholder="Wie Block" value="${(pg0.title || '').replace(/"/g, '&quot;')}"></label>
+      ${sel('date', 'Datum', [['', 'Wie Block'], ['right', 'Rechts'], ['center', 'Mitte (bei mittigem Kopf)'], ['off', 'Aus']], pg0.date || '')}
+      ${sel('footer', 'Fußzeile', [['', 'Wie Block'], ['off', 'Aus']], pg0.footer || '')}
+      ${sel('decorMode', 'Hintergrundgrafik', [['', 'Wie Block'], ['none', 'Keine']].concat(pg0.decorMode === 'own' ? [['own', 'Eigene (aus dem Assistenten)']] : []), pg0.decorMode || '')}`;
+    box.querySelectorAll('select').forEach(el => el.onchange = () => {
+      const k = el.dataset.k, v = el.value, pg = curPage();
+      if (k === 'head') { pg.header = v !== 'none'; pg.head = v === 'none' ? '' : v; }
+      else pg[k] = v;
+      buildPanel(); update();
+    });
+    const ti = box.querySelector('input[data-k=title]');
+    ti.oninput = () => { curPage().title = ti.value.slice(0, 120); update(); };
+    w.appendChild(box);
+  }
   const nm = document.createElement('label'); nm.className = 'f full';
   nm.innerHTML = '<span>Eigener Name des Bausteins (optional)</span><input type="text" maxlength="40">';
   const ni = nm.querySelector('input'); ni.value = curPage().name || ''; ni.placeholder = PATTERN_NAMES[curPage().pattern.type];
